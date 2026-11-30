@@ -1,0 +1,133 @@
+name: esuena
+
+x-java-service-memory: &java-service-memory
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: esuena
+      POSTGRES_USER: esuena
+      POSTGRES_PASSWORD: esuena_dev_password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U esuena -d esuena"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 320m
+    shm_size: 128m
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 64m
+
+  mock-providers:
+    build:
+      context: .
+      dockerfile: mock-providers/Dockerfile
+    environment:
+      <<: *java-service-memory
+      MOCK_ITINERARIES_PER_PROVIDER: ${MOCK_ITINERARIES_PER_PROVIDER:-5000}
+      MOCK_ALPHA_ERROR_RATE: ${MOCK_ALPHA_ERROR_RATE:-0.15}
+      MOCK_BETA_ERROR_RATE: ${MOCK_BETA_ERROR_RATE:-0.15}
+      MOCK_GAMMA_ERROR_RATE: ${MOCK_GAMMA_ERROR_RATE:-0.15}
+      MOCK_ALPHA_MIN_LATENCY_MS: ${MOCK_ALPHA_MIN_LATENCY_MS:-100}
+      MOCK_BETA_MIN_LATENCY_MS: ${MOCK_BETA_MIN_LATENCY_MS:-100}
+      MOCK_GAMMA_MIN_LATENCY_MS: ${MOCK_GAMMA_MIN_LATENCY_MS:-100}
+      MOCK_ALPHA_MAX_LATENCY_MS: ${MOCK_ALPHA_MAX_LATENCY_MS:-5000}
+      MOCK_BETA_MAX_LATENCY_MS: ${MOCK_BETA_MAX_LATENCY_MS:-5000}
+      MOCK_GAMMA_MAX_LATENCY_MS: ${MOCK_GAMMA_MAX_LATENCY_MS:-5000}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:8090/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      start_period: 90s
+      retries: 6
+    restart: unless-stopped
+    mem_limit: 384m
+
+  ingestion-service:
+    build:
+      context: .
+      dockerfile: ingestion-service/Dockerfile
+    environment:
+      <<: *java-service-memory
+      DB_URL: jdbc:postgresql://postgres:5432/esuena
+      PROVIDER_ALPHA_URL: http://mock-providers:8090/alpha/flights
+      PROVIDER_BETA_URL: http://mock-providers:8090/beta/flights
+      PROVIDER_GAMMA_URL: http://mock-providers:8090/gamma/flights
+      INGESTION_MARKUP_PERCENTAGE: ${INGESTION_MARKUP_PERCENTAGE:-5}
+      INGESTION_SCHEDULE_ENABLED: ${INGESTION_SCHEDULE_ENABLED:-true}
+      INGESTION_SCHEDULE_INITIAL_DELAY: ${INGESTION_SCHEDULE_INITIAL_DELAY:-PT15S}
+      INGESTION_SCHEDULE_INTERVAL: ${INGESTION_SCHEDULE_INTERVAL:-PT5M}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-providers:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      start_period: 120s
+      retries: 6
+    restart: unless-stopped
+    mem_limit: 512m
+
+  search-service:
+    build:
+      context: .
+      dockerfile: search-service/Dockerfile
+    environment:
+      <<: *java-service-memory
+      DB_URL: jdbc:postgresql://postgres:5432/esuena
+      REDIS_HOST: redis
+      SEARCH_CACHE_TTL: ${SEARCH_CACHE_TTL:-60s}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ingestion-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:8082/actuator/health/readiness"]
+      interval: 10s
+      timeout: 3s
+      start_period: 90s
+      retries: 6
+    restart: unless-stopped
+    mem_limit: 384m
+
+  frontend:
+    build:
+      context: frontend
+    ports:
+      - "${ESUENA_HTTP_PORT:-8080}:80"
+    depends_on:
+      search-service:
+        condition: service_healthy
+      ingestion-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+    restart: unless-stopped
+    mem_limit: 64m
+
+volumes:
+  postgres-data:

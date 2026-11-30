@@ -1,0 +1,40 @@
+server:
+  port: ${SERVER_PORT:8090}
+  shutdown: graceful
+
+spring:
+  application:
+    name: mock-providers
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    async:
+      request-timeout: 60s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+mock:
+  itineraries-per-provider: ${MOCK_ITINERARIES_PER_PROVIDER:5000}
+  catalog-seed: ${MOCK_CATALOG_SEED:20261127}
+
+  alpha:
+    min-latency-ms: ${MOCK_ALPHA_MIN_LATENCY_MS:100}
+    max-latency-ms: ${MOCK_ALPHA_MAX_LATENCY_MS:5000}
+    error-rate: ${MOCK_ALPHA_ERROR_RATE:0.15}
+  beta:
+    min-latency-ms: ${MOCK_BETA_MIN_LATENCY_MS:100}
+    max-latency-ms: ${MOCK_BETA_MAX_LATENCY_MS:5000}
+    error-rate: ${MOCK_BETA_ERROR_RATE:0.15}
+  gamma:
+    min-latency-ms: ${MOCK_GAMMA_MIN_LATENCY_MS:100}
+    max-latency-ms: ${MOCK_GAMMA_MAX_LATENCY_MS:5000}
+    error-rate: ${MOCK_GAMMA_ERROR_RATE:0.15}

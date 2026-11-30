@@ -1,0 +1,25 @@
+package com.esuena.search.domain.status;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+
+public record ProviderStatusSnapshot(
+        String ingestionId,
+        Instant startedAt,
+        Instant finishedAt,
+        IngestionOutcome outcome,
+        int itinerariesReceived,
+        int itinerariesRejected,
+        int uniqueItineraries,
+        int itinerariesStored,
+        List<ProviderStatus> providers) {
+
+    public ProviderStatusSnapshot {
+        Objects.requireNonNull(ingestionId, "The ingestion id is required");
+        Objects.requireNonNull(startedAt, "The start time is required");
+        Objects.requireNonNull(finishedAt, "The end time is required");
+        Objects.requireNonNull(outcome, "The ingestion outcome is required");
+        providers = List.copyOf(providers);
+    }
+}

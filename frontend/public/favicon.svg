@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- Favicon de E-sueña: el mismo avioncito de papel del logo, blanco sobre el gris casi negro #171A20. -->
+  <rect width="24" height="24" rx="6" fill="#171A20"/>
+  <g fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" transform="translate(2.4 2.4) scale(0.8)">
+    <path d="M3 11.5 L21 4 L14.5 20 L11 13 Z"/>
+    <path d="M11 13 L21 4"/>
+  </g>
+</svg>

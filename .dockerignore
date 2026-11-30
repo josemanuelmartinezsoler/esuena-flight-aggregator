@@ -1,0 +1,12 @@
+.git
+.idea
+.vscode
+**/target
+**/node_modules
+frontend/dist
+*.iml
+.env
+
+secrets
+.env.*
+!.env.example

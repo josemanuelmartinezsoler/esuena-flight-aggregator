@@ -1,0 +1,74 @@
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+
+spring:
+  application:
+    name: ingestion-service
+  threads:
+    virtual:
+      enabled: true
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/esuena}
+    username: ${DB_USERNAME:esuena}
+    password: ${DB_PASSWORD:esuena_dev_password}
+    # Pool of 5: one ingestion at a time (lock), and Postgres is shared with search.
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 5000
+
+  flyway:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+ingestion:
+  markup-percentage: ${INGESTION_MARKUP_PERCENTAGE:5}
+
+  # Worst case per provider ~10 s (3 attempts x 3 s + backoff); 20 s leaves margin without ever hanging.
+  provider-wait-deadline: ${INGESTION_PROVIDER_WAIT_DEADLINE:20s}
+
+  connection-rules:
+    minimum-connection: ${INGESTION_MINIMUM_CONNECTION:30m}
+    maximum-connection: ${INGESTION_MAXIMUM_CONNECTION:24h}
+
+  providers:
+    alpha-url: ${PROVIDER_ALPHA_URL:http://localhost:8090/alpha/flights}
+    beta-url: ${PROVIDER_BETA_URL:http://localhost:8090/beta/flights}
+    gamma-url: ${PROVIDER_GAMMA_URL:http://localhost:8090/gamma/flights}
+
+  resilience:
+    # Providers answer in 100-5000 ms; 3 s collects most without letting the slowest set the pace. Per attempt.
+    time-limit: ${INGESTION_PROVIDER_TIME_LIMIT:3s}
+    retry:
+      # Retry only on HTTP 500. With ~15% errors, 3 failures in a row is ~0.3%. A timeout is not retried.
+      max-attempts: ${INGESTION_RETRY_MAX_ATTEMPTS:3}
+      # Exponential backoff (300 ms, 600 ms) with jitter so retries do not hit the provider all at once.
+      initial-backoff: ${INGESTION_RETRY_INITIAL_BACKOFF:300ms}
+      backoff-multiplier: 2.0
+      jitter-factor: 0.5
+    circuit-breaker:
+      # Judge the last 10 calls, but not before 5 (two early failures would look like 100%).
+      sliding-window-size: 10
+      minimum-number-of-calls: 5
+      failure-rate-threshold: 50
+      # Open for 30 s, then 2 probe calls (half-open) to check recovery.
+      wait-duration-in-open-state: 30s
+      permitted-calls-in-half-open-state: 2
+
+  persistence:
+    batch-size: ${INGESTION_BATCH_SIZE:500}
+
+  schedule:
+    enabled: ${INGESTION_SCHEDULE_ENABLED:true}
+    initial-delay: ${INGESTION_SCHEDULE_INITIAL_DELAY:PT15S}
+    interval: ${INGESTION_SCHEDULE_INTERVAL:PT5M}
