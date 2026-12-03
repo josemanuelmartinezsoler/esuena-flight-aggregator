@@ -6,7 +6,7 @@ import com.esuena.ingestion.domain.model.Itinerary;
 import com.esuena.ingestion.domain.model.PricedItinerary;
 import com.esuena.ingestion.domain.port.IngestionEventPublisher;
 import com.esuena.ingestion.domain.port.ItineraryRepository;
-import com.esuena.ingestion.domain.pricing.MarkupPolicy;
+import com.esuena.ingestion.domain.pricing.ProviderMarkupPolicies;
 import com.esuena.ingestion.domain.provider.ProviderFetchResult;
 import com.esuena.ingestion.domain.validation.ItineraryValidator;
 import com.esuena.ingestion.domain.validation.ValidationOutcome;
@@ -18,10 +18,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.locks.ReentrantLock;
 
-// Ingestion pipeline: fetch (parallel) -> validate -> dedup -> markup -> upsert -> publish event.
-// Validate BEFORE dedup: otherwise a broken-but-cheap offer could win and hide the good one.
+// Ingestion pipeline: fetch (parallel) -> validate -> markup (per provider) -> dedup -> upsert -> publish event.
+// Validate BEFORE markup and dedup: otherwise a broken-but-cheap offer could win and hide the good one.
+// Markup BEFORE dedup: the customer must see the cheapest sellable price, and each provider has its own markup.
 // Plain Java (no Spring) so it can be unit-tested with fake providers and repositories.
 public final class RunIngestionUseCase {
 
@@ -30,48 +30,48 @@ public final class RunIngestionUseCase {
     private final ParallelProviderFetcher parallelProviderFetcher;
     private final ItineraryValidator itineraryValidator;
     private final ItineraryDeduplicator itineraryDeduplicator;
-    private final MarkupPolicy markupPolicy;
+    private final ProviderMarkupPolicies providerMarkupPolicies;
     private final ItineraryRepository itineraryRepository;
     private final IngestionEventPublisher ingestionEventPublisher;
     private final LatestIngestionReportStore latestIngestionReportStore;
+    private final IngestionLock ingestionLock;
     private final Clock clock;
-
-    // In-memory lock is enough with a single instance; with several replicas use a distributed lock (pg_advisory_lock/ShedLock).
-    private final ReentrantLock ingestionInProgressLock = new ReentrantLock();
 
     public RunIngestionUseCase(
             ParallelProviderFetcher parallelProviderFetcher,
             ItineraryValidator itineraryValidator,
             ItineraryDeduplicator itineraryDeduplicator,
-            MarkupPolicy markupPolicy,
+            ProviderMarkupPolicies providerMarkupPolicies,
             ItineraryRepository itineraryRepository,
             IngestionEventPublisher ingestionEventPublisher,
             LatestIngestionReportStore latestIngestionReportStore,
+            IngestionLock ingestionLock,
             Clock clock) {
         this.parallelProviderFetcher = parallelProviderFetcher;
         this.itineraryValidator = itineraryValidator;
         this.itineraryDeduplicator = itineraryDeduplicator;
-        this.markupPolicy = markupPolicy;
+        this.providerMarkupPolicies = providerMarkupPolicies;
         this.itineraryRepository = itineraryRepository;
         this.ingestionEventPublisher = ingestionEventPublisher;
         this.latestIngestionReportStore = latestIngestionReportStore;
+        this.ingestionLock = ingestionLock;
         this.clock = clock;
     }
 
     public IngestionReport runIngestion(IngestionTrigger trigger) {
-        // tryLock, not lock: overlapping runs are rejected (HTTP 409), not queued.
-        if (!ingestionInProgressLock.tryLock()) {
+        // tryAcquire, not acquire: overlapping runs are rejected (HTTP 409), not queued.
+        if (!ingestionLock.tryAcquire()) {
             throw new IngestionAlreadyRunningException();
         }
         try {
             return runIngestionWhileHoldingTheLock(trigger);
         } finally {
-            ingestionInProgressLock.unlock();
+            ingestionLock.release();
         }
     }
 
     public boolean isIngestionInProgress() {
-        return ingestionInProgressLock.isLocked();
+        return ingestionLock.isHeld();
     }
 
     private IngestionReport runIngestionWhileHoldingTheLock(IngestionTrigger trigger) {
@@ -83,9 +83,9 @@ public final class RunIngestionUseCase {
         List<Itinerary> receivedItineraries = collectItinerariesFromAllProviders(providerOutcomes);
 
         ValidationOutcome validationOutcome = itineraryValidator.validate(receivedItineraries);
-        List<Itinerary> uniqueItineraries = itineraryDeduplicator.keepCheapestPerDedupKey(validationOutcome.validItineraries());
-        List<PricedItinerary> pricedItineraries = applyMarkup(uniqueItineraries);
-        int itinerariesStored = itineraryRepository.saveKeepingCheapest(pricedItineraries);
+        List<PricedItinerary> pricedItineraries = applyMarkupPerProvider(validationOutcome.validItineraries());
+        List<PricedItinerary> uniqueItineraries = itineraryDeduplicator.keepCheapestPerDedupKey(pricedItineraries);
+        int itinerariesStored = itineraryRepository.saveKeepingCheapest(uniqueItineraries);
 
         List<ProviderFetchResult> providerResults = collectProviderResults(providerOutcomes);
         IngestionReport report = new IngestionReport(
@@ -100,7 +100,7 @@ public final class RunIngestionUseCase {
                 validationOutcome.rejectedCount(),
                 uniqueItineraries.size(),
                 itinerariesStored,
-                markupPolicy.markupPercentage());
+                providerMarkupPolicies.markupPercentageByProvider());
 
         latestIngestionReportStore.remember(report);
         ingestionEventPublisher.publish(report.toCompletedEvent());
@@ -124,10 +124,10 @@ public final class RunIngestionUseCase {
         return providerResults;
     }
 
-    private List<PricedItinerary> applyMarkup(List<Itinerary> itineraries) {
+    private List<PricedItinerary> applyMarkupPerProvider(List<Itinerary> itineraries) {
         List<PricedItinerary> pricedItineraries = new ArrayList<>();
         for (Itinerary itinerary : itineraries) {
-            pricedItineraries.add(markupPolicy.price(itinerary));
+            pricedItineraries.add(providerMarkupPolicies.price(itinerary));
         }
         return pricedItineraries;
     }

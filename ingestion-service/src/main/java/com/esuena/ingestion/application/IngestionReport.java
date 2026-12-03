@@ -2,6 +2,7 @@ package com.esuena.ingestion.application;
 
 import com.esuena.ingestion.domain.ingestion.IngestionCompleted;
 import com.esuena.ingestion.domain.ingestion.IngestionOutcome;
+import com.esuena.ingestion.domain.model.ProviderName;
 import com.esuena.ingestion.domain.provider.ProviderFetchResult;
 import com.esuena.ingestion.domain.validation.RejectionReason;
 
@@ -25,11 +26,12 @@ public record IngestionReport(
         int itinerariesRejected,
         int uniqueItineraries,
         int itinerariesStored,
-        BigDecimal markupPercentage) {
+        Map<ProviderName, BigDecimal> markupPercentageByProvider) {
 
     public IngestionReport {
         providerResults = List.copyOf(providerResults);
         rejectionsByReason = copyInEnumOrder(rejectionsByReason);
+        markupPercentageByProvider = copyInProviderOrder(markupPercentageByProvider);
     }
 
     public Duration duration() {
@@ -52,6 +54,12 @@ public record IngestionReport(
     private static Map<RejectionReason, Integer> copyInEnumOrder(Map<RejectionReason, Integer> rejectionsByReason) {
         Map<RejectionReason, Integer> orderedCopy = new EnumMap<>(RejectionReason.class);
         orderedCopy.putAll(rejectionsByReason);
+        return Collections.unmodifiableMap(orderedCopy);
+    }
+
+    private static Map<ProviderName, BigDecimal> copyInProviderOrder(Map<ProviderName, BigDecimal> markupPercentageByProvider) {
+        Map<ProviderName, BigDecimal> orderedCopy = new EnumMap<>(ProviderName.class);
+        orderedCopy.putAll(markupPercentageByProvider);
         return Collections.unmodifiableMap(orderedCopy);
     }
 }

@@ -73,9 +73,10 @@ SELECT
                 'arrivalTime', v.departure_time + INTERVAL '4 hours'))
     END,
     v.base_price,
-    round(v.base_price * 1.05, 2),
+    round(v.base_price * (1 + coalesce(am.markup_percentage, 5) / 100), 2),
     'EUR'
 FROM itinerary_values v
+LEFT JOIN applied_markup am ON am.provider = v.provider
 ON CONFLICT (dedup_key) DO NOTHING;
 
 ANALYZE itinerary;

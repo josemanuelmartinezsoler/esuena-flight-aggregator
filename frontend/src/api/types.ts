@@ -82,5 +82,5 @@ export interface IngestionReport {
   rejectionsByReason: Record<string, number>;
   uniqueItineraries: number;
   itinerariesStored: number;
-  markupPercentage: number;
+  markupPercentageByProvider: Record<string, number>;
 }

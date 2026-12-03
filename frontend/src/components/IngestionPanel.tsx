@@ -1,6 +1,7 @@
 import type { IngestionReport } from '../api/types';
 import { formatMilliseconds } from '../format/dateTimeFormat';
 import { formatCount } from '../format/numberFormat';
+import { displayProviderName } from '../format/providerNames';
 import { EXPLANATION_BY_OUTCOME, SHORT_LABEL_BY_OUTCOME, TONE_BY_OUTCOME, normalizeOutcome } from './ingestionOutcomeLabels';
 import { StatusPill } from './StatusPill';
 
@@ -63,7 +64,7 @@ function IngestionReportSummary({ report }: { report: IngestionReport }) {
   return (
     <>
       <p className="panel__meta">
-        Duration {formatMilliseconds(report.durationMs)} · OTA markup {report.markupPercentage} %
+        Duration {formatMilliseconds(report.durationMs)} · OTA markup {formatMarkupByProvider(report.markupPercentageByProvider)}
       </p>
       <p className="panel__hint">{EXPLANATION_BY_OUTCOME[outcome]}</p>
       <dl className="stat-grid">
@@ -74,6 +75,15 @@ function IngestionReportSummary({ report }: { report: IngestionReport }) {
       </dl>
     </>
   );
+}
+
+function formatMarkupByProvider(markupPercentageByProvider: Record<string, number>): string {
+  const markupTexts: string[] = [];
+  for (const providerCode of Object.keys(markupPercentageByProvider)) {
+    const providerName = displayProviderName(providerCode);
+    markupTexts.push(`${providerName} ${markupPercentageByProvider[providerCode]} %`);
+  }
+  return markupTexts.join(' · ');
 }
 
 function IngestionStat({ label, value }: { label: string; value: number }) {

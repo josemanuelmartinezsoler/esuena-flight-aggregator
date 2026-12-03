@@ -13,7 +13,7 @@ An OTA that ingests, processes, deduplicates and shows itineraries from 3 simula
 Functional requirements:
 - Concurrent multi-provider ingestion (all 3 at once).
 - Dedup: identical itinerary = same airline, flight numbers, connections and departure times.
-  Keep the cheapest, apply a 5% OTA markup (configurable).
+  Keep the cheapest final price, apply an OTA markup per provider (5% each by default, configurable).
   Filter out dead legs and invalid connections.
 - Volume: 100,000 - 1,000,000 combinations per day.
 - Search API: filters origin, destination, maxPrice, carrier; keyset pagination (justified).
@@ -33,7 +33,8 @@ Technical constraints:
 - ingestion-service: the only writer to Postgres. Virtual threads to call the 3 providers in
   parallel. Resilience4j per provider (TimeLimiter ~3 s, Retry with backoff only for 500,
   CircuitBreaker). Parsers: Jackson (JSON), StAX (XML), streaming CSV.
-  Upsert `ON CONFLICT (dedup_key) DO UPDATE ... WHERE excluded.price < itinerary.price`.
+  Upsert `ON CONFLICT (dedup_key) DO UPDATE ... WHERE excluded.final_price < itinerary.final_price`.
+  A markup change reprices that provider's stored rows at startup (`applied_markup`).
   Triggered by @Scheduled and `POST /api/ingestions`. Saves the `IngestionCompleted` report, with
   the status of each provider, in the `ingestion_run` table of Postgres. Migrations with Flyway.
 - search-service: read-only. Keyset by (final_price, id), opaque Base64 cursor, nextCursor, limit.

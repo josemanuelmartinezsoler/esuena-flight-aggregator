@@ -46,10 +46,16 @@ needed), times as `TIMESTAMPTZ`. 1M rows take ~670 MB.
 
 **Dedup.** "Identical itinerary" = same airline, flight numbers, airports and departure times,
 written canonically and hashed with SHA-256. Price and provider are not part of the key.
-- In memory: within one ingestion (~15,000 itineraries), keep the cheapest per key, apply 5% markup.
+- In memory: within one ingestion (~15,000 itineraries), apply each provider's markup, then keep the cheapest per key.
 - In Postgres: batch upsert of 500 rows:
-  `ON CONFLICT (dedup_key) DO UPDATE ... WHERE excluded.base_price < itinerary.base_price`.
-  One atomic, idempotent statement; the row is only rewritten if the new price is cheaper.
+  `ON CONFLICT (dedup_key) DO UPDATE ... WHERE excluded.final_price < itinerary.final_price`.
+  One atomic, idempotent statement; the row is only rewritten if the new final price is cheaper.
+
+**Markup per provider.** Each GDS has its own markup (5% by default, set by env). Markup runs before
+dedup because the customer pays the final price: with different markups, the cheapest base price is not
+always the cheapest sellable one. When a provider's markup changes, its stored rows are repriced once at
+startup; [V3](ingestion-service/src/main/resources/db/migration/V3__create_applied_markup.sql) keeps the
+markup each provider was last priced with (`applied_markup`), so a normal boot only reads three rows.
 
 Before dedup, itineraries with dead legs or connections under 30 min / over 24 h are dropped.
 
@@ -105,7 +111,7 @@ Keyset
 |---|---|---|
 | Shared database | Simplest thing that works at this volume. | Read replica for search. |
 | Report written in a separate transaction from the data | If the process dies in between, search misses one notice; the 60 s cache TTL heals it. | Transactional outbox. |
-| Price only goes down | It is what the brief asks: keep the cheapest. | Price per provider with expiry; real GDS prices also go up. |
+| Price only goes down (until a markup change or the next ingestion) | It is what the brief asks: keep the cheapest. A lower markup can raise a stored winner's price until the next ingestion replaces it. | Price per provider with expiry; real GDS prices also go up. |
 | Synchronous `POST /api/ingestions` (up to ~20 s) | Easy to test; the report comes back in the response. | `202 Accepted` + result over SSE. |
 | In-memory "one ingestion at a time" lock | Single ingestion instance. | Distributed lock (Postgres advisory lock / ShedLock). |
 | Polling a table, not a broker | One report every 5 min. | Kafka with more consumers or events. |

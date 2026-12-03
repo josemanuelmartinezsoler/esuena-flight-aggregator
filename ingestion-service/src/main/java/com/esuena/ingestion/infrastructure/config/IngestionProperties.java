@@ -9,7 +9,7 @@ import java.time.Duration;
 
 @ConfigurationProperties(prefix = "ingestion")
 public record IngestionProperties(
-        BigDecimal markupPercentage,
+        ProviderMarkups markup,
         Duration providerWaitDeadline,
         ConnectionRules connectionRules,
         ProviderUrls providers,
@@ -18,6 +18,9 @@ public record IngestionProperties(
         Schedule schedule) {
 
     public record ConnectionRules(Duration minimumConnection, Duration maximumConnection) {
+    }
+
+    public record ProviderMarkups(BigDecimal alphaPercentage, BigDecimal betaPercentage, BigDecimal gammaPercentage) {
     }
 
     public record ProviderUrls(URI alphaUrl, URI betaUrl, URI gammaUrl) {

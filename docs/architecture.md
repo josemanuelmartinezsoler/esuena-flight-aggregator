@@ -56,9 +56,9 @@ sequenceDiagram
     Note over I,P: per call: Retry > CircuitBreaker > TimeLimiter 3 s.<br/>A failing provider yields PARTIAL; the others continue.
     P-->>I: itineraries from the providers that answered
     I->>I: validate (dead legs, connection 30 min - 24 h)
-    I->>I: dedup by SHA-256 key, keep cheapest
-    I->>I: apply 5% markup
-    I->>DB: batch upsert (500 rows) ON CONFLICT ... WHERE new base_price < current
+    I->>I: apply the markup of each provider (ALPHA, BETA, GAMMA)
+    I->>I: dedup by SHA-256 key, keep the cheapest final price
+    I->>DB: batch upsert (500 rows) ON CONFLICT ... WHERE new final_price < current
     I->>DB: INSERT report into ingestion_run (failure here does not fail the run)
     I-->>T: report COMPLETE / PARTIAL / FAILED
     S->>DB: poll ingestion_run every 1 s (anything newer?)

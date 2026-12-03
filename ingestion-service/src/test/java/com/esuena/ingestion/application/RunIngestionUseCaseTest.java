@@ -1,6 +1,7 @@
 package com.esuena.ingestion.application;
 
 import com.esuena.ingestion.domain.TestItineraries;
+import com.esuena.ingestion.domain.TestProviderMarkups;
 import com.esuena.ingestion.domain.ingestion.IngestionCompleted;
 import com.esuena.ingestion.domain.ingestion.IngestionOutcome;
 import com.esuena.ingestion.domain.model.Itinerary;
@@ -59,6 +60,26 @@ class RunIngestionUseCaseTest {
 
         assertThat(assembly.eventPublisher.publishedEvents()).hasSize(1);
         assertThat(assembly.latestReportStore.latest()).contains(report);
+    }
+
+    @Test
+    void reportCarriesTheMarkupOfEachProvider() {
+        // given
+        Itinerary alphaOffer = TestItineraries.directMadridToParis(ProviderName.ALPHA, "90.00");
+        IngestionUseCaseTestAssembly assembly = new IngestionUseCaseTestAssembly(List.of(
+                FixedResponseProviderClient.returning(ProviderName.ALPHA, List.of(alphaOffer)),
+                FixedResponseProviderClient.returning(ProviderName.BETA, List.of()),
+                FixedResponseProviderClient.returning(ProviderName.GAMMA, List.of())),
+                virtualThreadExecutor,
+                TestProviderMarkups.withPercentages("10", "7", "0"));
+
+        // when
+        IngestionReport report = assembly.useCase.runIngestion(IngestionTrigger.MANUAL);
+
+        // then
+        assertThat(report.markupPercentageByProvider()).containsEntry(ProviderName.ALPHA, new BigDecimal("10"));
+        assertThat(report.markupPercentageByProvider()).containsEntry(ProviderName.BETA, new BigDecimal("7"));
+        assertThat(report.markupPercentageByProvider()).containsEntry(ProviderName.GAMMA, new BigDecimal("0"));
     }
 
     @Test
