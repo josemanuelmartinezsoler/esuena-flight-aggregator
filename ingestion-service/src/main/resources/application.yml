@@ -32,7 +32,11 @@ management:
         enabled: true
 
 ingestion:
-  markup-percentage: ${INGESTION_MARKUP_PERCENTAGE:5}
+  # OTA markup per GDS, in percent (0-100, decimals allowed). A changed value reprices that provider's stored rows at startup.
+  markup:
+    alpha-percentage: ${INGESTION_MARKUP_PERCENTAGE_ALPHA:5}
+    beta-percentage: ${INGESTION_MARKUP_PERCENTAGE_BETA:5}
+    gamma-percentage: ${INGESTION_MARKUP_PERCENTAGE_GAMMA:5}
 
   # Worst case per provider ~10 s (3 attempts x 3 s + backoff); 20 s leaves margin without ever hanging.
   provider-wait-deadline: ${INGESTION_PROVIDER_WAIT_DEADLINE:20s}

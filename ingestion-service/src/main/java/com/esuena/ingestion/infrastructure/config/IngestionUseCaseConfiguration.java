@@ -1,15 +1,21 @@
 package com.esuena.ingestion.infrastructure.config;
 
+import com.esuena.ingestion.application.IngestionLock;
 import com.esuena.ingestion.application.LatestIngestionReportStore;
 import com.esuena.ingestion.application.ParallelProviderFetcher;
+import com.esuena.ingestion.application.RepriceStoredItinerariesUseCase;
 import com.esuena.ingestion.application.RunIngestionUseCase;
 import com.esuena.ingestion.domain.dedup.ItineraryDeduplicator;
+import com.esuena.ingestion.domain.model.ProviderName;
 import com.esuena.ingestion.domain.port.FlightProviderClient;
 import com.esuena.ingestion.domain.port.IngestionEventPublisher;
 import com.esuena.ingestion.domain.port.ItineraryRepository;
 import com.esuena.ingestion.domain.pricing.MarkupPolicy;
+import com.esuena.ingestion.domain.pricing.ProviderMarkupPolicies;
 import com.esuena.ingestion.domain.validation.ConnectionTimeLimits;
 import com.esuena.ingestion.domain.validation.ItineraryValidator;
+import com.esuena.ingestion.infrastructure.config.IngestionProperties.ProviderMarkups;
+import com.esuena.ingestion.infrastructure.pricing.StartupRepricingRunner;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -17,6 +23,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -44,8 +51,31 @@ public class IngestionUseCaseConfiguration {
     }
 
     @Bean
-    MarkupPolicy markupPolicy(IngestionProperties properties) {
-        return new MarkupPolicy(properties.markupPercentage());
+    ProviderMarkupPolicies providerMarkupPolicies(IngestionProperties properties) {
+        ProviderMarkups markups = properties.markup();
+        return new ProviderMarkupPolicies(Map.of(
+                ProviderName.ALPHA, new MarkupPolicy(markups.alphaPercentage()),
+                ProviderName.BETA, new MarkupPolicy(markups.betaPercentage()),
+                ProviderName.GAMMA, new MarkupPolicy(markups.gammaPercentage())));
+    }
+
+    @Bean
+    IngestionLock ingestionLock() {
+        return new IngestionLock();
+    }
+
+    @Bean
+    RepriceStoredItinerariesUseCase repriceStoredItinerariesUseCase(
+            IngestionLock ingestionLock,
+            ItineraryRepository itineraryRepository,
+            ProviderMarkupPolicies providerMarkupPolicies) {
+        return new RepriceStoredItinerariesUseCase(ingestionLock, itineraryRepository, providerMarkupPolicies);
+    }
+
+    // Runs before the first scheduled ingestion, so stored prices never mix two markups for long.
+    @Bean
+    StartupRepricingRunner startupRepricingRunner(RepriceStoredItinerariesUseCase repriceStoredItinerariesUseCase) {
+        return new StartupRepricingRunner(repriceStoredItinerariesUseCase);
     }
 
     @Bean
@@ -75,19 +105,21 @@ public class IngestionUseCaseConfiguration {
             ParallelProviderFetcher parallelProviderFetcher,
             ItineraryValidator itineraryValidator,
             ItineraryDeduplicator itineraryDeduplicator,
-            MarkupPolicy markupPolicy,
+            ProviderMarkupPolicies providerMarkupPolicies,
             ItineraryRepository itineraryRepository,
             IngestionEventPublisher ingestionEventPublisher,
             LatestIngestionReportStore latestIngestionReportStore,
+            IngestionLock ingestionLock,
             Clock clock) {
         return new RunIngestionUseCase(
                 parallelProviderFetcher,
                 itineraryValidator,
                 itineraryDeduplicator,
-                markupPolicy,
+                providerMarkupPolicies,
                 itineraryRepository,
                 ingestionEventPublisher,
                 latestIngestionReportStore,
+                ingestionLock,
                 clock);
     }
 }

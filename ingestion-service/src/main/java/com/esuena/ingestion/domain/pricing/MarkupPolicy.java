@@ -10,8 +10,6 @@ import java.util.Objects;
 
 public final class MarkupPolicy {
 
-    public static final BigDecimal DEFAULT_MARKUP_PERCENTAGE = new BigDecimal("5");
-
     private static final int CENTS_SCALE = 2;
     private static final BigDecimal MAXIMUM_MARKUP_PERCENTAGE = new BigDecimal("100");
 
@@ -32,6 +30,10 @@ public final class MarkupPolicy {
 
     public BigDecimal markupPercentage() {
         return markupPercentage;
+    }
+
+    public BigDecimal priceMultiplier() {
+        return priceMultiplier;
     }
 
     public Money applyTo(Money basePrice) {

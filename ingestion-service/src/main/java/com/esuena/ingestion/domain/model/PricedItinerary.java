@@ -16,4 +16,8 @@ public record PricedItinerary(Itinerary itinerary, Money finalPrice) {
     public Money basePrice() {
         return itinerary.basePrice();
     }
+
+    public boolean isCheaperThan(PricedItinerary other) {
+        return finalPrice.isCheaperThan(other.finalPrice);
+    }
 }

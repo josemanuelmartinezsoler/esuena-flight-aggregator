@@ -2,20 +2,25 @@ package com.esuena.ingestion.infrastructure.persistence;
 
 import com.esuena.ingestion.domain.model.Itinerary;
 import com.esuena.ingestion.domain.model.PricedItinerary;
+import com.esuena.ingestion.domain.model.ProviderName;
 import com.esuena.ingestion.domain.port.ItineraryRepository;
+import com.esuena.ingestion.domain.pricing.MarkupPolicy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.sql.Statement;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
-// Batch upsert (500 rows) that only ever lowers prices.
+// Batch upsert (500 rows) that only ever lowers the final price the customer pays.
 // ON CONFLICT instead of SELECT-then-write: one atomic, idempotent statement, no read/write race.
-// The WHERE clause skips the write when the new offer is not cheaper (less WAL, fewer index updates).
+// The WHERE clause compares final_price, not base_price: with per-provider markups the cheapest base price may not be the cheapest final price.
+// It also skips the write when the new offer is not cheaper (less WAL, fewer index updates).
 public class JdbcItineraryRepository implements ItineraryRepository {
 
     static final String UPSERT_KEEPING_CHEAPEST_SQL = """
@@ -37,9 +42,27 @@ public class JdbcItineraryRepository implements ItineraryRepository {
                 final_price    = excluded.final_price,
                 currency       = excluded.currency,
                 updated_at     = now()
-            WHERE excluded.base_price < itinerary.base_price
+            WHERE excluded.final_price < itinerary.final_price
             """;
 
+    // Rounding parity: Postgres round(numeric, 2) rounds half away from zero, which equals MarkupPolicy's HALF_UP
+    // because base prices are never negative (CHECK in V1). The integration test compares both.
+    static final String REPRICE_CHUNK_SQL = """
+            UPDATE itinerary SET final_price = round(base_price * ?, 2), updated_at = now()
+            WHERE id BETWEEN ? AND ? AND provider = ? AND final_price <> round(base_price * ?, 2)
+            """;
+
+    private static final String SELECT_LOWEST_ID_SQL = "SELECT min(id) FROM itinerary";
+    private static final String SELECT_HIGHEST_ID_SQL = "SELECT max(id) FROM itinerary";
+    private static final String SELECT_APPLIED_MARKUP_SQL = "SELECT markup_percentage FROM applied_markup WHERE provider = ?";
+    private static final String REMEMBER_APPLIED_MARKUP_SQL = """
+            INSERT INTO applied_markup (provider, markup_percentage, applied_at) VALUES (?, ?, now())
+            ON CONFLICT (provider) DO UPDATE SET
+                markup_percentage = excluded.markup_percentage,
+                applied_at        = excluded.applied_at
+            """;
+
+    private static final long REPRICE_CHUNK_SIZE = 10_000L;
     private static final String FLIGHT_NUMBER_SEPARATOR = ",";
 
     private final JdbcTemplate jdbcTemplate;
@@ -68,6 +91,44 @@ public class JdbcItineraryRepository implements ItineraryRepository {
             insertedOrCheaperRows = insertedOrCheaperRows + upsertBatch(batch);
         }
         return insertedOrCheaperRows;
+    }
+
+    @Override
+    public Optional<BigDecimal> appliedMarkupPercentage(ProviderName provider) {
+        List<BigDecimal> recordedPercentages = jdbcTemplate.queryForList(
+                SELECT_APPLIED_MARKUP_SQL, BigDecimal.class, provider.name());
+        if (recordedPercentages.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(recordedPercentages.get(0));
+    }
+
+    // Walks the primary key in chunks. Each UPDATE autocommits, so every chunk is a short transaction and
+    // the table is never locked as a whole. Idempotent: a chunk already repriced matches nothing, so a crash is fixed on the next start.
+    @Override
+    public int repriceFinalPrices(ProviderName provider, MarkupPolicy markupPolicy) {
+        Long lowestId = jdbcTemplate.queryForObject(SELECT_LOWEST_ID_SQL, Long.class);
+        Long highestId = jdbcTemplate.queryForObject(SELECT_HIGHEST_ID_SQL, Long.class);
+        if (lowestId == null || highestId == null) {
+            return 0;
+        }
+        int repricedRows = 0;
+        for (long chunkStart = lowestId; chunkStart <= highestId; chunkStart += REPRICE_CHUNK_SIZE) {
+            long chunkEnd = chunkStart + REPRICE_CHUNK_SIZE - 1;
+            repricedRows = repricedRows + repriceChunk(provider, markupPolicy, chunkStart, chunkEnd);
+        }
+        return repricedRows;
+    }
+
+    @Override
+    public void rememberAppliedMarkup(ProviderName provider, BigDecimal markupPercentage) {
+        jdbcTemplate.update(REMEMBER_APPLIED_MARKUP_SQL, provider.name(), markupPercentage);
+    }
+
+    private int repriceChunk(ProviderName provider, MarkupPolicy markupPolicy, long firstId, long lastId) {
+        BigDecimal priceMultiplier = markupPolicy.priceMultiplier();
+        return jdbcTemplate.update(REPRICE_CHUNK_SQL,
+                priceMultiplier, firstId, lastId, provider.name(), priceMultiplier);
     }
 
     private int upsertBatch(List<PricedItinerary> batch) {

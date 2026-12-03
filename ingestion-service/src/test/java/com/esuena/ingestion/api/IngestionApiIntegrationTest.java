@@ -29,7 +29,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties = {
         "ingestion.schedule.enabled=false",
-        "ingestion.resilience.retry.initial-backoff=10ms"
+        "ingestion.resilience.retry.initial-backoff=10ms",
+        "ingestion.markup.alpha-percentage=10",
+        "ingestion.markup.beta-percentage=5",
+        "ingestion.markup.gamma-percentage=0"
 })
 @AutoConfigureMockMvc
 @Testcontainers
@@ -74,7 +77,13 @@ class IngestionApiIntegrationTest {
                 .andExpect(jsonPath("$.providers[1].failureDetail").value("HTTP 500"))
                 .andExpect(jsonPath("$.providers[2].status").value("OK"))
                 .andExpect(jsonPath("$.itinerariesReceived").value(2))
-                .andExpect(jsonPath("$.uniqueItineraries").value(1));
+                .andExpect(jsonPath("$.uniqueItineraries").value(1))
+                .andExpect(jsonPath("$.markupPercentageByProvider.ALPHA").value(10))
+                .andExpect(jsonPath("$.markupPercentageByProvider.BETA").value(5))
+                .andExpect(jsonPath("$.markupPercentageByProvider.GAMMA").value(0));
+
+        Integer appliedMarkupRows = jdbcTemplate.queryForObject("SELECT count(*) FROM applied_markup", Integer.class);
+        assertThat(appliedMarkupRows).isEqualTo(3);
 
         Integer storedRows = jdbcTemplate.queryForObject("SELECT count(*) FROM itinerary", Integer.class);
         assertThat(storedRows).isEqualTo(1);

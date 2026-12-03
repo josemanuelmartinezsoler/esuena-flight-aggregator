@@ -1,6 +1,7 @@
 package com.esuena.ingestion.api;
 
 import com.esuena.ingestion.application.IngestionReport;
+import com.esuena.ingestion.domain.model.ProviderName;
 import com.esuena.ingestion.domain.provider.ProviderFetchResult;
 import com.esuena.ingestion.domain.validation.RejectionReason;
 
@@ -23,7 +24,7 @@ public record IngestionReportResponse(
         Map<String, Integer> rejectionsByReason,
         int uniqueItineraries,
         int itinerariesStored,
-        BigDecimal markupPercentage) {
+        Map<String, BigDecimal> markupPercentageByProvider) {
 
     static IngestionReportResponse from(IngestionReport report) {
         return new IngestionReportResponse(
@@ -39,7 +40,7 @@ public record IngestionReportResponse(
                 toReasonNames(report.rejectionsByReason()),
                 report.uniqueItineraries(),
                 report.itinerariesStored(),
-                report.markupPercentage());
+                toMarkupPercentagesByProviderName(report.markupPercentageByProvider()));
     }
 
     private static List<ProviderFetchResultResponse> toProviderResponses(List<ProviderFetchResult> providerResults) {
@@ -48,6 +49,15 @@ public record IngestionReportResponse(
             providerResponses.add(ProviderFetchResultResponse.from(providerResult));
         }
         return providerResponses;
+    }
+
+    private static Map<String, BigDecimal> toMarkupPercentagesByProviderName(
+            Map<ProviderName, BigDecimal> markupPercentageByProvider) {
+        Map<String, BigDecimal> markupPercentagesByProviderName = new LinkedHashMap<>();
+        for (Map.Entry<ProviderName, BigDecimal> markup : markupPercentageByProvider.entrySet()) {
+            markupPercentagesByProviderName.put(markup.getKey().name(), markup.getValue());
+        }
+        return markupPercentagesByProviderName;
     }
 
     private static Map<String, Integer> toReasonNames(Map<RejectionReason, Integer> rejectionsByReason) {

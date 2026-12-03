@@ -1,8 +1,8 @@
 # E-sueña ✈️: Flight Aggregation & Cache Optimization System
 
 Technical assessment for **eDreams ODIGEO**. E-sueña is a toy OTA that **ingests** itineraries from
-3 simulated GDS (in JSON, XML and CSV), **deduplicates** them keeping the cheapest, applies a
-**5% markup**, drops dead legs and impossible connections, and **serves** them through a
+3 simulated GDS (in JSON, XML and CSV), **deduplicates** them keeping the cheapest final price, applies an
+**OTA markup per provider** (5% each by default), drops dead legs and impossible connections, and **serves** them through a
 keyset-paginated search API and a **real-time dashboard**.
 
 - Decisions, data modeling, pagination with 1M rows and trade-offs: **[SOLUTION.md](SOLUTION.md)**
@@ -57,8 +57,8 @@ Each Java service follows Clean Architecture: `domain` (pure Java, no Spring) / 
 
 Ingestion flow: `@Scheduled` or `POST /api/ingestions` → 3 parallel calls (each provider with its
 3 s TimeLimiter, Retry only on 500 and CircuitBreaker) → parsing → validation (dead legs, invalid
-connections) → in-memory dedup → markup → batch upsert
-`ON CONFLICT (dedup_key) DO UPDATE ... WHERE excluded.base_price < itinerary.base_price` →
+connections) → markup per provider → in-memory dedup by final price → batch upsert
+`ON CONFLICT (dedup_key) DO UPDATE ... WHERE excluded.final_price < itinerary.final_price` →
 report in the `ingestion_run` table → the search-service polls it every second, bumps the cache
 version and notifies the dashboard over SSE. If a provider fails, the ingestion ends as `PARTIAL`
 with the other two.
@@ -167,6 +167,14 @@ docker compose exec -T postgres psql -U esuena -d esuena -f - < scripts/explain-
 
 Memory: each JVM has `mem_limit` (384-512 MB) and `-XX:MaxRAMPercentage=70`. The whole system
 uses ~0.75 GB at rest.
+
+### Changing the markup
+
+The markup is set per provider with `INGESTION_MARKUP_PERCENTAGE_ALPHA`, `_BETA` and `_GAMMA`
+(percent, 0-100, default 5 each; see `.env.example`). Set the variable in `.env` and restart
+`ingestion-service`: when a provider's markup differs from the one its stored prices were computed
+with, the service reprices that provider's rows at startup and logs `Repriced N BETA itineraries: 5% -> 10%`.
+Stored prices are only repriced at that start, so a change takes effect for all stored rows after the restart.
 
 ## Repo structure
 
