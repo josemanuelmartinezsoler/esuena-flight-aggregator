@@ -17,3 +17,9 @@ Thumbs.db
 secrets/
 
 .claude/settings.local.json
+
+# Playwright output (e2e and demo recordings)
+test-results/
+playwright-report/
+demo/recordings/
+REANUDAR.md

@@ -14,9 +14,9 @@ export function ItineraryCard({ itinerary }: ItineraryCardProps) {
   const daysAfterDeparture = countCalendarDaysBetweenUtc(itinerary.departureTime, itinerary.arrivalTime);
   const flightNumbersLabel = itinerary.flightNumbers.join(' · ');
   return (
-    <article className="itinerary-card">
+    <article className="itinerary-card" data-testid="itinerary-card">
       <div className="itinerary-card__airline">
-        <span className="carrier-badge" title={`Airline ${itinerary.carrier}`}>
+        <span className="carrier-badge" data-testid="itinerary-carrier" title={`Airline ${itinerary.carrier}`}>
           {itinerary.carrier}
         </span>
         <div className="itinerary-card__airline-text">
@@ -30,7 +30,9 @@ export function ItineraryCard({ itinerary }: ItineraryCardProps) {
       <div className="itinerary-card__journey">
         <div className="itinerary-card__endpoint">
           <span className="itinerary-card__time">{formatTimeUtc(itinerary.departureTime)}</span>
-          <span className="itinerary-card__airport">{itinerary.origin}</span>
+          <span className="itinerary-card__airport" data-testid="itinerary-origin">
+            {itinerary.origin}
+          </span>
         </div>
         <RouteWithStops
           segments={itinerary.segments}
@@ -42,13 +44,15 @@ export function ItineraryCard({ itinerary }: ItineraryCardProps) {
             {formatTimeUtc(itinerary.arrivalTime)}
             {daysAfterDeparture > 0 && <DayOffsetMark days={daysAfterDeparture} />}
           </span>
-          <span className="itinerary-card__airport">{itinerary.destination}</span>
+          <span className="itinerary-card__airport" data-testid="itinerary-destination">
+            {itinerary.destination}
+          </span>
         </div>
       </div>
 
       <div className="itinerary-card__price">
         <span className="visually-hidden">Final price: </span>
-        <strong className="itinerary-card__price-value">{formatPrice(itinerary.finalPrice, itinerary.currency)}</strong>
+        <strong className="itinerary-card__price-value" data-testid="itinerary-price">{formatPrice(itinerary.finalPrice, itinerary.currency)}</strong>
         <span className="itinerary-card__provider">via {displayProviderName(itinerary.provider)}</span>
       </div>
     </article>

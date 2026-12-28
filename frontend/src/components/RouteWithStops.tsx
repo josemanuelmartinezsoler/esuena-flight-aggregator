@@ -14,7 +14,10 @@ export function RouteWithStops({ segments, stops, durationLabel }: RouteWithStop
       <span className="flight-path__line" aria-hidden="true">
         {connectionAirports.map(renderStopMarker)}
       </span>
-      <span className={stops === 0 ? 'flight-path__stops flight-path__stops--direct' : 'flight-path__stops'}>
+      <span
+        className={stops === 0 ? 'flight-path__stops flight-path__stops--direct' : 'flight-path__stops'}
+        data-testid="itinerary-stops"
+      >
         {describeStops(stops, connectionAirports)}
       </span>
     </div>
