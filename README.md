@@ -146,6 +146,9 @@ cd frontend && npm ci && npm run build
 # End-to-end with the compose running: health, ingestion through nginx, keyset (page 2 without
 # repeated ids), SSE, ports closed on the host.
 ./scripts/smoke-test.sh          # uses ESUENA_HTTP_PORT from .env if it exists (default 8080)
+
+# Browser e2e (Playwright) with the compose running: see "Guided demo" below.
+cd e2e && npm ci && npm test
 ```
 
 Measuring keyset vs offset with 1M rows (see SOLUTION.md, section 2):
@@ -155,6 +158,45 @@ docker compose exec -T postgres psql -U esuena -d esuena -v ON_ERROR_STOP=1 -f -
 docker compose exec -T postgres psql -U esuena -d esuena -f - < scripts/explain-keyset-vs-offset.sql
 # Cleanup: DELETE FROM itinerary WHERE dedup_key LIKE 'seed%'; VACUUM FULL ANALYZE itinerary;
 ```
+
+## Guided demo
+
+Two Playwright projects run against the stack started with `docker compose up --build`. The base
+URL defaults to `http://localhost:8095`; change it with `ESUENA_BASE_URL` (for example
+`ESUENA_BASE_URL=http://localhost:8080`).
+
+**Browser e2e tests** (`e2e/`): the dashboard loads, origin/destination and max price filters,
+clearing filters, price ordering, infinite scroll and the provider status panel.
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium     # or reuse a local Chrome: PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome
+npm test                            # HTML report: npm run report
+```
+
+**Demo video** (`demo/record-demo.mjs`): records a guided tour of the dashboard (route search,
+comparing itineraries, max price, infinite scroll, live provider status). It has an animated
+cursor, smooth zoom, and captions in a column beside the app. The script renders frame by frame
+and pipes the frames to ffmpeg, so `ffmpeg` must be installed. Output: `esuena-demo.mp4` (1920x1080,
+30 fps, H.264) and four PNG stills.
+
+```bash
+# Optional, for a steady recording: no simulated 500s and short latencies
+MOCK_ALPHA_ERROR_RATE=0 MOCK_BETA_ERROR_RATE=0 MOCK_GAMMA_ERROR_RATE=0 \
+MOCK_ALPHA_MAX_LATENCY_MS=1200 MOCK_BETA_MAX_LATENCY_MS=1200 MOCK_GAMMA_MAX_LATENCY_MS=1200 \
+  docker compose up -d mock-providers
+
+cd demo
+npm ci
+npx playwright install chromium     # or PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome
+DEMO_OUTPUT_DIR=./recordings npm run record
+```
+
+Other variables: `FFMPEG_PATH` (default `ffmpeg`), and `DEMO_ORIGIN` / `DEMO_DESTINATION` (default
+`LHR` / `ALC`). The mock catalog depends on the date, so pick a route with results if the default
+has none. The script only removes nginx's anti-framing headers inside its own browser, so it can
+put the dashboard in an iframe. The app's configuration is not changed.
 
 ## Operations
 
@@ -181,6 +223,8 @@ uses ~0.75 GB at rest.
 ├── ingestion-service/          # Parallel, resilient ingestion, dedup, markup, upsert, Flyway
 ├── search-service/             # Keyset API, versioned Redis cache, SSE
 ├── frontend/                   # React + TS + Vite dashboard and nginx.conf
+├── e2e/                        # Playwright browser tests of the dashboard
+├── demo/                       # Playwright + ffmpeg script that records the guided demo video
 ├── scripts/
 │   ├── start.sh                # One-command start for reviewers
 │   ├── smoke-test.sh           # End-to-end check with the compose running

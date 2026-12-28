@@ -1,0 +1,12 @@
+{
+  "name": "esuena-guided-demo",
+  "private": true,
+  "description": "Records the guided demo video of the E-sueña dashboard with Playwright and ffmpeg",
+  "type": "module",
+  "scripts": {
+    "record": "node record-demo.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.59.1"
+  }
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>E-sueña guided demo</title>
+  <link rel="stylesheet" href="/__demo-studio/studio.css" />
+</head>
+<body>
+  <div class="stage">
+    <aside class="caption-column">
+      <div class="brand">
+        <span class="brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M3 11.5 L21 4 L14.5 20 L11 13 Z" /><path d="M11 13 L21 4" /></svg>
+        </span>
+        <span class="brand__name">E-sueña</span>
+      </div>
+
+      <div class="caption" id="caption">
+        <p class="caption__step" id="caption-step"></p>
+        <h1 class="caption__title" id="caption-title"></h1>
+        <p class="caption__body" id="caption-body"></p>
+      </div>
+
+      <ol class="progress" id="progress"></ol>
+    </aside>
+
+    <div class="browser-window">
+      <div class="browser-window__bar">
+        <span class="browser-window__dot"></span>
+        <span class="browser-window__dot"></span>
+        <span class="browser-window__dot"></span>
+        <span class="browser-window__address">localhost · E-sueña dashboard</span>
+      </div>
+      <div class="browser-window__viewport" id="viewport">
+        <iframe id="app-frame" title="E-sueña dashboard" src="/"></iframe>
+        <div class="edge-fade edge-fade--left" id="edge-fade-left"></div>
+        <div class="edge-fade edge-fade--right" id="edge-fade-right"></div>
+        <div class="edge-fade edge-fade--top" id="edge-fade-top"></div>
+        <div class="edge-fade edge-fade--bottom" id="edge-fade-bottom"></div>
+        <div class="viewport-veil" id="viewport-veil"></div>
+      </div>
+    </div>
+
+    <div class="cursor" id="cursor">
+      <span class="cursor__ripple" id="cursor-ripple"></span>
+      <svg class="cursor__arrow" viewBox="0 0 28 28" aria-hidden="true">
+        <path d="M5 3 L5 22 L10 17.5 L13.5 25 L17 23.5 L13.5 16 L20 16 Z" />
+      </svg>
+    </div>
+
+    <div class="cover" id="cover">
+      <p class="cover__kicker" id="cover-kicker"></p>
+      <h1 class="cover__title" id="cover-title"></h1>
+      <p class="cover__subtitle" id="cover-subtitle"></p>
+      <p class="cover__footnote" id="cover-footnote"></p>
+    </div>
+  </div>
+  <script src="/__demo-studio/studio.js"></script>
+</body>
+</html>

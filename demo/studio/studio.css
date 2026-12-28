@@ -1,0 +1,312 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('/__demo-studio/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  --ink: #171a20;
+  --ink-soft: #5c5e62;
+  --ink-faint: #8e8e8e;
+  --line: #e2e3e5;
+  --accent: #3e6ae1;
+  --stage-background: #f4f4f4;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--stage-background);
+  font-family: 'Inter', system-ui, sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  background: linear-gradient(180deg, #fafafa 0%, #f1f2f3 100%);
+}
+
+/* Captions live in their own column so they never cover the dashboard. */
+.caption-column {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 420px;
+  height: 1080px;
+  padding: 72px 40px 72px 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand__mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand__mark svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.brand__name {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.caption {
+  will-change: opacity, transform;
+}
+
+.caption__step {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 20px;
+}
+
+.caption__title {
+  font-size: 40px;
+  line-height: 1.12;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 22px;
+}
+
+.caption__body {
+  font-size: 19px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.progress {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+}
+
+.progress__segment {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.progress__segment--done {
+  background: #b9bbbf;
+}
+
+.progress__segment--current {
+  background: var(--ink);
+}
+
+.browser-window {
+  position: absolute;
+  left: 440px;
+  top: 72px;
+  width: 1440px;
+  height: 936px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(23, 26, 32, 0.08), 0 2px 6px rgba(23, 26, 32, 0.04);
+}
+
+.browser-window__bar {
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  background: #f7f7f8;
+  border-bottom: 1px solid var(--line);
+}
+
+.browser-window__dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #dcdde0;
+}
+
+.browser-window__address {
+  margin-left: 16px;
+  font-size: 13px;
+  color: var(--ink-faint);
+}
+
+.browser-window__viewport {
+  position: relative;
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+}
+
+#app-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+/* Softens the edges where the zoomed dashboard is cut, so a crop never looks like a hard slice. */
+.edge-fade {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.edge-fade--left,
+.edge-fade--right {
+  top: 0;
+  bottom: 0;
+  width: 64px;
+}
+
+.edge-fade--top,
+.edge-fade--bottom {
+  left: 0;
+  right: 0;
+  height: 40px;
+}
+
+.edge-fade--left {
+  left: 0;
+  background: linear-gradient(90deg, #ffffff 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.edge-fade--right {
+  right: 0;
+  background: linear-gradient(270deg, #ffffff 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.edge-fade--top {
+  top: 0;
+  background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.edge-fade--bottom {
+  bottom: 0;
+  background: linear-gradient(0deg, #ffffff 0%, rgba(255, 255, 255, 0) 100%);
+}
+
+.viewport-veil {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 10;
+  will-change: transform;
+}
+
+.cursor__arrow {
+  position: absolute;
+  left: -5px;
+  top: -3px;
+  width: 30px;
+  height: 30px;
+  fill: var(--ink);
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
+}
+
+.cursor__ripple {
+  position: absolute;
+  left: -28px;
+  top: -28px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: rgba(62, 106, 225, 0.12);
+  opacity: 0;
+}
+
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: linear-gradient(180deg, #ffffff 0%, #f3f4f5 100%);
+  opacity: 0;
+}
+
+.cover__kicker {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 28px;
+}
+
+.cover__title {
+  font-size: 88px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin-bottom: 24px;
+}
+
+.cover__subtitle {
+  font-size: 26px;
+  font-weight: 400;
+  color: var(--ink-soft);
+  margin-bottom: 64px;
+}
+
+.cover__footnote {
+  font-size: 16px;
+  color: var(--ink-faint);
+  letter-spacing: 0.02em;
+}
