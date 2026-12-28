@@ -114,7 +114,7 @@ class SearchServiceWithoutRedisIntegrationTest {
     @Test
     void answersBadRequestToAMaxPriceThatIsNotANumber() {
         // when
-        ResponseEntity<Map> response = http.getForEntity("/api/itineraries?maxPrice=barato", Map.class);
+        ResponseEntity<Map> response = http.getForEntity("/api/itineraries?maxPrice=cheap", Map.class);
 
         // then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

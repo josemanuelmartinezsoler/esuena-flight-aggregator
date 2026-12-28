@@ -81,7 +81,7 @@ class IngestionNotificationServiceTest {
 
         @Override
         public void onIngestionCompleted(ProviderStatusSnapshot latestIngestion) {
-            throw new IllegalStateException("navegador roto");
+            throw new IllegalStateException("broken browser");
         }
     }
 }

@@ -44,7 +44,7 @@ public final class BetaXmlResponseParser implements ProviderResponseParser {
                 xmlReader.close();
             }
         } catch (XMLStreamException brokenXml) {
-            throw new MalformedProviderResponseException("XML mal formado: " + brokenXml.getMessage(), brokenXml);
+            throw new MalformedProviderResponseException("Malformed XML: " + brokenXml.getMessage(), brokenXml);
         }
     }
 

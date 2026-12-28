@@ -36,7 +36,7 @@ public final class AlphaJsonResponseParser implements ProviderResponseParser {
             malformedRecordTally.logTotalIfAny();
             return itineraries;
         } catch (JsonProcessingException brokenJson) {
-            throw new MalformedProviderResponseException("JSON mal formado: " + brokenJson.getOriginalMessage(), brokenJson);
+            throw new MalformedProviderResponseException("Malformed JSON: " + brokenJson.getOriginalMessage(), brokenJson);
         }
     }
 

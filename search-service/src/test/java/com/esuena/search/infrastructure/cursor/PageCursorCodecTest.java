@@ -79,7 +79,7 @@ class PageCursorCodecTest {
     @Test
     void rejectsAPriceThatIsNotANumber() {
         // when / then
-        assertThatThrownBy(() -> codec.decode(base64("barato|4711")))
+        assertThatThrownBy(() -> codec.decode(base64("cheap|4711")))
                 .isInstanceOf(InvalidPageCursorException.class);
     }
 

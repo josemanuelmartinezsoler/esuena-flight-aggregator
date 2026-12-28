@@ -37,7 +37,7 @@ class BetaXmlResponseParserTest {
         // given
         String brokenCopy = ProviderSampleResponses.BETA_XML
                 .replace("<Itinerary id=\"BETA-000001\">", "<Itinerary id=\"BETA-000000\">")
-                .replace("<Amount>123.45</Amount>", "<Amount>ciento veinte</Amount>");
+                .replace("<Amount>123.45</Amount>", "<Amount>one hundred twenty</Amount>");
         String brokenItinerary = extractItineraryElement(brokenCopy);
         String xmlWithOneBrokenItinerary = ProviderSampleResponses.BETA_XML
                 .replace("<Itineraries count=\"1\">", "<Itineraries count=\"2\">" + brokenItinerary);

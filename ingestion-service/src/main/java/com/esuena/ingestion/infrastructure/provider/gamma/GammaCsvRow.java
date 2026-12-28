@@ -26,7 +26,7 @@ final class GammaCsvRow {
     String value(String columnName) {
         Integer columnIndex = columnIndexByName.get(columnName);
         if (columnIndex == null) {
-            throw new IllegalArgumentException("Columna desconocida: " + columnName);
+            throw new IllegalArgumentException("Unknown column: " + columnName);
         }
         return fields[columnIndex].trim();
     }

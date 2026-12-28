@@ -31,7 +31,7 @@ public record Money(BigDecimal amount, String currency) {
     private void requireSameCurrency(Money other) {
         if (!currency.equals(other.currency)) {
             throw new IllegalArgumentException(
-                    "Prices in different currencies cannot be compared: " + currency + " y " + other.currency);
+                    "Prices in different currencies cannot be compared: " + currency + " and " + other.currency);
         }
     }
 
