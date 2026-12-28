@@ -9,9 +9,8 @@ import {
   waitForFirstItineraries,
 } from '../support/dashboardPage';
 
-const ORIGIN = 'MAD';
-const DESTINATION = 'BCN';
-const MAX_PRICE = 150;
+// The mock catalog depends on the current date, so routes and prices are taken from the live list.
+const ORIGIN_WITH_MANY_FLIGHTS = 'MAD';
 
 test.beforeEach(async ({ page }) => {
   await openDashboard(page);
@@ -19,45 +18,49 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('only shows flights from the chosen origin to the chosen destination', async ({ page }) => {
-  // given
-  await chooseAirport(page, 'Origin', ORIGIN);
-  await chooseAirport(page, 'Destination', DESTINATION);
+  // given: the route of the cheapest itinerary on the first page
+  const firstCard = itineraryCards(page).first();
+  const routeOrigin = (await firstCard.getByTestId('itinerary-origin').innerText()).trim();
+  const routeDestination = (await firstCard.getByTestId('itinerary-destination').innerText()).trim();
+  await chooseAirport(page, 'Origin', routeOrigin);
+  await chooseAirport(page, 'Destination', routeDestination);
 
   // when
-  await submitSearchAndWaitForResults(page, `origin=${ORIGIN}&destination=${DESTINATION}`);
+  await submitSearchAndWaitForResults(page, `origin=${routeOrigin}&destination=${routeDestination}`);
 
   // then
   await expect(itineraryCards(page).first()).toBeVisible();
   const origins = await readTextOfEveryCard(page, 'itinerary-origin');
   const destinations = await readTextOfEveryCard(page, 'itinerary-destination');
   for (const origin of origins) {
-    expect(origin).toBe(ORIGIN);
+    expect(origin).toBe(routeOrigin);
   }
   for (const destination of destinations) {
-    expect(destination).toBe(DESTINATION);
+    expect(destination).toBe(routeDestination);
   }
 });
 
 test('only shows flights at or below the max price', async ({ page }) => {
-  // given
-  await chooseAirport(page, 'Origin', ORIGIN);
-  await page.getByLabel('Max price').fill(String(MAX_PRICE));
+  // given: a max price in the middle of the first page, so some flights stay and some go
+  const firstPagePrices = await readEveryFinalPrice(page);
+  const maxPrice = Math.floor(firstPagePrices[Math.floor(firstPagePrices.length / 2)]);
+  await page.getByLabel('Max price').fill(String(maxPrice));
 
   // when
-  await submitSearchAndWaitForResults(page, `maxPrice=${MAX_PRICE}`);
+  await submitSearchAndWaitForResults(page, `maxPrice=${maxPrice}`);
 
   // then
   await expect(itineraryCards(page).first()).toBeVisible();
   const prices = await readEveryFinalPrice(page);
   for (const price of prices) {
-    expect(price).toBeLessThanOrEqual(MAX_PRICE);
+    expect(price).toBeLessThanOrEqual(maxPrice);
   }
 });
 
 test('the clear button removes the filters and brings back every route', async ({ page }) => {
   // given
-  await chooseAirport(page, 'Origin', ORIGIN);
-  await submitSearchAndWaitForResults(page, `origin=${ORIGIN}`);
+  await chooseAirport(page, 'Origin', ORIGIN_WITH_MANY_FLIGHTS);
+  await submitSearchAndWaitForResults(page, `origin=${ORIGIN_WITH_MANY_FLIGHTS}`);
 
   // when
   const unfilteredResponse = page.waitForResponse(isUnfilteredSearchResponse);
