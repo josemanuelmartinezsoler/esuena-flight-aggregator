@@ -218,8 +218,9 @@ check_live_events_stream() {
     fi
 }
 
+# Bash's /dev/tcp instead of nc: nc is not installed everywhere, and a missing nc made every port look closed.
 host_port_is_open() {
-    nc -z -w 2 127.0.0.1 "$1" 2>/dev/null
+    timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" 2>/dev/null
 }
 
 check_only_nginx_port_is_published() {
@@ -237,7 +238,7 @@ check_only_nginx_port_is_published() {
         fi
     done
 
-    published_services="$(docker compose ps --format '{{.Service}} {{.Publishers}}' | grep -E '(0\.0\.0\.0|127\.0\.0\.1):[0-9]+' | cut -d ' ' -f 1 | sort -u | tr '\n' ' ')"
+    published_services="$(docker compose ps --format '{{.Service}} {{.Ports}}' | grep -E '(0\.0\.0\.0|127\.0\.0\.1):[0-9]+' | cut -d ' ' -f 1 | sort -u | tr '\n' ' ')"
     if [ "$published_services" = "frontend " ]; then
         record_pass "docker compose only publishes frontend ports"
     else
