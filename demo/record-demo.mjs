@@ -4,14 +4,15 @@ import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { APP_VIEWPORT_HEIGHT, APP_VIEWPORT_WIDTH, DemoStage, areaOf, cameraFraming, cameraShowingColumns, centerOf, wideCamera } from './lib/demoStage.mjs';
+import { findCleanCamera, readContentBlocks } from './lib/cleanFraming.mjs';
+import { APP_VIEWPORT_WIDTH, DemoStage, MAXIMUM_CAMERA_SCALE, areaOf, centerOf, wideCamera } from './lib/demoStage.mjs';
 import { FrameRecorder } from './lib/frameRecorder.mjs';
 import { STUDIO_PATH, installStudioRoutes } from './lib/studioRoutes.mjs';
 
 const DEMO_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(DEMO_DIRECTORY, '..');
 
-const BASE_URL = process.env.ESUENA_BASE_URL ?? 'http://localhost:8095';
+const BASE_URL = process.env.ESUENA_BASE_URL ?? 'http://localhost:8080';
 const OUTPUT_DIRECTORY = process.env.DEMO_OUTPUT_DIR ?? path.join(DEMO_DIRECTORY, 'recordings');
 const FFMPEG_PATH = process.env.FFMPEG_PATH ?? 'ffmpeg';
 const CHROMIUM_EXECUTABLE = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
@@ -24,6 +25,10 @@ const STAGE_HEIGHT = 1080;
 const TOTAL_STEPS = 6;
 // Far enough down for the sticky status panels to sit right under the top bar.
 const STATUS_SCENE_SCROLL_Y = 420;
+// Empty page margin kept around a framed area, so crops land in blank space.
+const FRAME_MARGIN = 28;
+// Room under the airport fields for the suggestion list.
+const SUGGESTIONS_HEIGHT = 100;
 
 const STUDIO_FILES_BY_NAME = {
   'studio.html': path.join(DEMO_DIRECTORY, 'studio', 'studio.html'),
@@ -123,19 +128,17 @@ async function playRouteSearchScene(stage, appFrame) {
   );
   const originField = appFrame.getByRole('combobox', { name: 'Origin' });
   const destinationField = appFrame.getByRole('combobox', { name: 'Destination' });
-  const headlineArea = await areaOf(appFrame.getByRole('heading', { name: 'Flight search' }));
-  const gapBeforeStatusPanels = await gapBetweenResultsAndStatusPanels(appFrame);
-  const routeCamera = cameraWithTopEdgeAt(0, gapBeforeStatusPanels, headlineArea.y - 28);
-  await stage.moveCameraAndCursor(routeCamera, await centerOf(originField), 1.6);
+  const filtersCamera = await cameraOnSearchFilters(appFrame, SUGGESTIONS_HEIGHT);
+  await stage.moveCameraAndCursor(filtersCamera, await centerOf(originField), 1.6);
 
   await chooseAirportWithSuggestions(stage, appFrame, originField, 'origin', DEMO_ORIGIN, null);
   await stage.moveCursor(await centerOf(destinationField), 0.8);
   await chooseAirportWithSuggestions(stage, appFrame, destinationField, 'destination', DEMO_DESTINATION, '02-route-search.png');
 
   const searchButton = appFrame.getByRole('button', { name: 'Search flights' });
-  const formArea = await areaOf(appFrame.getByRole('form', { name: 'Search filters' }));
-  await stage.moveCameraAndCursor(cameraFraming(formArea, 80), await centerOf(searchButton), 1.3);
+  await stage.moveCursor(await centerOf(searchButton), 1.0);
   await submitSearch(stage, appFrame, searchButton, `destination=${DEMO_DESTINATION}`);
+  await stage.hold(0.8);
 }
 
 async function chooseAirportWithSuggestions(stage, appFrame, airportField, fieldId, airportCode, stillFileName) {
@@ -181,8 +184,7 @@ async function playComparisonScene(stage, appFrame) {
   const cardWithStops = appFrame.getByTestId('itinerary-card').filter({ has: stopsLabelWithConnections }).first();
   await stage.scrollAppTo(await scrollPositionToCenter(appFrame, cardWithStops), 1.2);
   const stopsLabel = cardWithStops.getByTestId('itinerary-stops');
-  const cardCenter = await centerOf(cardWithStops);
-  const cardCamera = cameraShowingColumns(0, await gapBetweenResultsAndStatusPanels(appFrame), cardCenter.y);
+  const cardCamera = await cameraOnItineraryCard(appFrame, cardWithStops);
   await stage.moveCameraAndCursor(cardCamera, await centerOf(stopsLabel), 1.6);
   await stage.hold(2.2);
   await stage.saveStill(OUTPUT_DIRECTORY, '03-itinerary-comparison.png');
@@ -202,8 +204,8 @@ async function playPriceFilterScene(stage, appFrame) {
 
   const maxPriceField = appFrame.getByLabel('Max price');
   const searchButton = appFrame.getByRole('button', { name: 'Search flights' });
-  const formArea = await areaOf(appFrame.getByRole('form', { name: 'Search filters' }));
-  await stage.moveCameraAndCursor(cameraFraming(formArea, 60), await centerOf(maxPriceField), 1.4);
+  const filtersCamera = await cameraOnSearchFilters(appFrame, 0);
+  await stage.moveCameraAndCursor(filtersCamera, await centerOf(maxPriceField), 1.4);
   await stage.click(async function focusMaxPrice() {
     await maxPriceField.focus();
   });
@@ -227,8 +229,8 @@ async function playInfiniteScrollScene(stage, appFrame) {
   );
   await stage.scrollAppTo(0, 1.2);
   const clearButton = appFrame.getByRole('button', { name: 'Clear' });
-  const formArea = await areaOf(appFrame.getByRole('form', { name: 'Search filters' }));
-  await stage.moveCameraAndCursor(cameraFraming(formArea, 80), await centerOf(clearButton), 1.2);
+  const filtersCamera = await cameraOnSearchFilters(appFrame, 0);
+  await stage.moveCameraAndCursor(filtersCamera, await centerOf(clearButton), 1.2);
   const unfilteredSearchFinished = appFrame.page().waitForResponse(isUnfilteredSearchResponse);
   await stage.click(async function pressClear() {
     await clearButton.evaluate(clickElement);
@@ -249,7 +251,7 @@ async function playInfiniteScrollScene(stage, appFrame) {
 }
 
 async function playProviderStatusScene(stage, appFrame) {
-  await stage.veilTransition(1.0, async function scrollUntilTheStatusPanelsAreInView() {
+  await stage.crossfadeTransition(0.8, async function scrollUntilTheStatusPanelsAreInView() {
     await appFrame.evaluate(blurFocusedElement);
     await appFrame.evaluate(scrollAppWindowTo, STATUS_SCENE_SCROLL_Y);
     stage.jumpCameraTo(wideCamera());
@@ -279,17 +281,54 @@ async function playProviderStatusScene(stage, appFrame) {
   await stage.hold(1.0);
 }
 
-// Crops on the left edge of the journey column, so the visible cards still show times and prices.
-async function cameraOnStatusPanels(appFrame, statusPanels) {
-  const statusArea = await areaOf(statusPanels);
-  const journeyArea = await areaOf(appFrame.locator('.itinerary-card__journey').first());
-  return cameraShowingColumns(journeyArea.x - 24, APP_VIEWPORT_WIDTH, statusArea.y + statusArea.height / 2);
+// The whole filter bar, from the headline to the Clear button, with room for the suggestions.
+async function cameraOnSearchFilters(appFrame, spaceBelowTheFields) {
+  const formArea = await areaOf(appFrame.getByRole('form', { name: 'Search filters' }));
+  const headlineArea = await areaOf(appFrame.getByRole('heading', { name: 'Flight search' }));
+  const leftX = formArea.x - FRAME_MARGIN;
+  const rightX = formArea.x + formArea.width + FRAME_MARGIN;
+  const mustShow = { top: headlineArea.y - 16, bottom: formArea.y + formArea.height + spaceBelowTheFields };
+  const framingRequest = {
+    name: 'search filters',
+    centerX: (leftX + rightX) / 2,
+    largestScale: Math.min(APP_VIEWPORT_WIDTH / (rightX - leftX), MAXIMUM_CAMERA_SCALE),
+    smallestScale: 1,
+    mustShow,
+    preferredCenterY: (mustShow.top + mustShow.bottom) / 2,
+  };
+  return findCleanCamera(framingRequest, await readContentBlocks(appFrame));
 }
 
-function cameraWithTopEdgeAt(leftX, rightX, topY) {
-  const scale = APP_VIEWPORT_WIDTH / (rightX - leftX);
-  const visibleHeight = APP_VIEWPORT_HEIGHT / scale;
-  return cameraShowingColumns(leftX, rightX, topY + visibleHeight / 2);
+// The results column only: the right edge stays in the gap before the status panels.
+async function cameraOnItineraryCard(appFrame, card) {
+  const cardArea = await areaOf(card);
+  const gapBeforeStatusPanels = await gapBetweenResultsAndStatusPanels(appFrame);
+  const framingRequest = {
+    name: 'itinerary card',
+    centerX: gapBeforeStatusPanels / 2,
+    largestScale: MAXIMUM_CAMERA_SCALE,
+    smallestScale: APP_VIEWPORT_WIDTH / gapBeforeStatusPanels,
+    mustShow: { top: cardArea.y - FRAME_MARGIN, bottom: cardArea.y + cardArea.height + FRAME_MARGIN },
+    preferredCenterY: cardArea.y + cardArea.height / 2,
+  };
+  return findCleanCamera(framingRequest, await readContentBlocks(appFrame));
+}
+
+// Whole cards on the left and the whole status panels on the right: both side edges fall in page margins.
+async function cameraOnStatusPanels(appFrame, statusPanels) {
+  const statusArea = await areaOf(statusPanels);
+  const resultsArea = await areaOf(appFrame.getByRole('region', { name: 'Flights' }));
+  const leftX = resultsArea.x - FRAME_MARGIN;
+  const rightX = statusArea.x + statusArea.width + FRAME_MARGIN;
+  const framingRequest = {
+    name: 'status panels',
+    centerX: (leftX + rightX) / 2,
+    largestScale: Math.min(APP_VIEWPORT_WIDTH / (rightX - leftX), MAXIMUM_CAMERA_SCALE),
+    smallestScale: 1,
+    mustShow: { top: statusArea.y - 12, bottom: statusArea.y + statusArea.height + 12 },
+    preferredCenterY: statusArea.y + statusArea.height / 2,
+  };
+  return findCleanCamera(framingRequest, await readContentBlocks(appFrame));
 }
 
 async function gapBetweenResultsAndStatusPanels(appFrame) {

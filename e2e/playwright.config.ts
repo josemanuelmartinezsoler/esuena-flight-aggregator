@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseUrl = process.env.ESUENA_BASE_URL ?? 'http://localhost:8095';
+const baseUrl = process.env.ESUENA_BASE_URL ?? 'http://localhost:8080';
 
 // Optional: reuse an already installed Chrome/Chromium instead of running "npx playwright install".
 const chromiumExecutablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;

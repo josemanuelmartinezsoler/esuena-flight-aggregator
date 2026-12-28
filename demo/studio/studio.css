@@ -224,10 +224,12 @@ body {
   background: linear-gradient(0deg, #ffffff 0%, rgba(255, 255, 255, 0) 100%);
 }
 
-.viewport-veil {
+.crossfade-snapshot {
   position: absolute;
-  inset: 0;
-  background: #ffffff;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
   opacity: 0;
   pointer-events: none;
 }

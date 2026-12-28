@@ -9,7 +9,7 @@ const CAPTION_FADE_IN_SECONDS = 0.55;
 const CAPTION_SLIDE_DISTANCE = 14;
 const CLICK_RIPPLE_SECONDS = 0.5;
 // Zooming further than this makes the dashboard feel cramped and the motion dizzying.
-const MAXIMUM_CAMERA_SCALE = 1.6;
+export const MAXIMUM_CAMERA_SCALE = 1.6;
 
 // Holds the state of every frame (camera, cursor, captions, covers) and renders it frame by frame.
 export class DemoStage {
@@ -23,7 +23,7 @@ export class DemoStage {
       caption: { step: '', title: '', body: '', opacity: 0, offsetY: CAPTION_SLIDE_DISTANCE },
       progress: { totalSteps, currentStep: -1 },
       cover: { kicker: '', title: '', subtitle: '', footnote: '', opacity: 1 },
-      veilOpacity: 0,
+      crossfadeOpacity: 0,
     };
   }
 
@@ -171,18 +171,28 @@ export class DemoStage {
     await this.animate(seconds, scrollTowardsTarget);
   }
 
-  // Dips the dashboard to white, runs the change while it is hidden, then fades back in.
-  async veilTransition(seconds, changeWhileHidden) {
+  // Crossfade: a snapshot of the current view covers the dashboard while it changes underneath,
+  // then fades out. No frame ever shows a blank or half-rendered window.
+  async crossfadeTransition(seconds, changeWhileCovered) {
     const state = this.state;
-    function fadeVeilIn(progress) {
-      state.veilOpacity = easeInOutCubic(progress);
+    const snapshotDataUrl = await this.captureViewportWithoutCursor();
+    await this.studioPage.evaluate(showCrossfadeSnapshot, snapshotDataUrl);
+    state.crossfadeOpacity = 1;
+    await changeWhileCovered();
+    await this.appFrame.evaluate(waitForTwoAnimationFrames);
+    function fadeSnapshotOut(progress) {
+      state.crossfadeOpacity = 1 - easeInOutCubic(progress);
     }
-    function fadeVeilOut(progress) {
-      state.veilOpacity = 1 - easeInOutCubic(progress);
-    }
-    await this.animate(seconds / 2, fadeVeilIn);
-    await changeWhileHidden();
-    await this.animate(seconds / 2, fadeVeilOut);
+    await this.animate(seconds, fadeSnapshotOut);
+  }
+
+  async captureViewportWithoutCursor() {
+    const cursorOpacity = this.state.cursor.opacity;
+    this.state.cursor.opacity = 0;
+    await this.studioPage.evaluate(applyStateInStudio, this.state);
+    const snapshot = await this.studioPage.locator('#viewport').screenshot({ type: 'png' });
+    this.state.cursor.opacity = cursorOpacity;
+    return `data:image/png;base64,${snapshot.toString('base64')}`;
   }
 
   jumpCameraTo(targetCamera) {
@@ -258,6 +268,21 @@ function doNothing() {}
 // The functions below run inside the browser.
 function applyStateInStudio(state) {
   window.applyStudioState(state);
+}
+
+async function showCrossfadeSnapshot(snapshotDataUrl) {
+  const snapshotImage = document.getElementById('crossfade-snapshot');
+  snapshotImage.src = snapshotDataUrl;
+  await snapshotImage.decode();
+  snapshotImage.style.opacity = '1';
+}
+
+function waitForTwoAnimationFrames() {
+  return new Promise(function waitForFirstFrame(resolve) {
+    requestAnimationFrame(function waitForSecondFrame() {
+      requestAnimationFrame(resolve);
+    });
+  });
 }
 
 function readBoundingBox(element) {

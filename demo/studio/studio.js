@@ -104,7 +104,7 @@ function applyStudioState(state) {
   applyCaption(state.caption);
   applyProgress(state.progress);
   applyCover(state.cover);
-  findElement('viewport-veil').style.opacity = String(state.veilOpacity);
+  findElement('crossfade-snapshot').style.opacity = String(state.crossfadeOpacity);
 }
 
 window.applyStudioState = applyStudioState;
