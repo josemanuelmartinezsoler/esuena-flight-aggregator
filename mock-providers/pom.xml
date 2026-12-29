@@ -14,7 +14,7 @@
     <packaging>jar</packaging>
 
     <name>E-sueña :: Mock Providers</name>
-    <description>Simula 3 GDS (Alpha JSON, Beta XML, Gamma CSV) con latencia y errores 500.</description>
+    <description>Simulates 3 GDS (Alpha JSON, Beta XML, Gamma CSV) with latency and HTTP 500 errors.</description>
 
     <dependencies>
         <dependency>

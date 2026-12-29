@@ -65,7 +65,9 @@ with the other two.
 
 ## URLs
 
-Only nginx is published. Everything goes through **http://localhost:8080**:
+Only nginx is published, and by default only on this machine (`127.0.0.1`; set
+`ESUENA_HTTP_BIND=0.0.0.0` to reach it from the local network). Everything goes through
+**http://localhost:8080**:
 
 | URL | What it is |
 |---|---|
@@ -146,6 +148,9 @@ cd frontend && npm ci && npm run build
 # End-to-end with the compose running: health, ingestion through nginx, keyset (page 2 without
 # repeated ids), SSE, ports closed on the host.
 ./scripts/smoke-test.sh          # uses ESUENA_HTTP_PORT from .env if it exists (default 8080)
+
+# Browser e2e (Playwright) with the compose running: see "Live demo, video and e2e" below.
+cd e2e && npm ci && npm test
 ```
 
 Measuring keyset vs offset with 1M rows (see SOLUTION.md, section 2):
@@ -155,6 +160,59 @@ docker compose exec -T postgres psql -U esuena -d esuena -v ON_ERROR_STOP=1 -f -
 docker compose exec -T postgres psql -U esuena -d esuena -f - < scripts/explain-keyset-vs-offset.sql
 # Cleanup: DELETE FROM itinerary WHERE dedup_key LIKE 'seed%'; VACUUM FULL ANALYZE itinerary;
 ```
+
+## Live demo, video and e2e
+
+**Live web demo** (`demo/site/`, the main demo): a self-contained static page that runs the real,
+unmodified dashboard (`frontend/src`) on an in-page sample backend, with an autoplay guided tour
+on top: animated cursor, eased zoom and pan, English captions. The tour takes about 45 seconds
+(search with filters, price ordering, the next page, provider status, a manual ingestion with its
+live SSE update) and then hands the dashboard to the viewer. Controls: Pause/Play (or click the
+screen, or Space), Skip (→), Take control (Esc), Replay. No Docker, backend or network calls are
+needed: the sample backend keeps the real API contracts (keyset cursor, provider status,
+`POST /api/ingestions`, the `ingestion-completed` event).
+
+Embed it in a portfolio by serving the `demo/site/` folder as is (all paths are relative):
+
+```html
+<iframe src="/esuena/index.html" title="E-sueña live demo" width="960" height="600"
+        style="border:0" allow="fullscreen"></iframe>
+```
+
+The embedding page can also steer it with
+`iframe.contentWindow.postMessage({ esuenaTour: 'pause' | 'play' | 'take-control' }, '*')`.
+
+```bash
+cd demo
+npm ci
+npm run demo:build   # typecheck + build demo/live into demo/site
+npm run demo:check   # browser check: autoplay, pause, skip, take control, search after hand-over
+npm run demo:dev     # optional: live-reload server while editing the tour
+```
+
+**Fallback video** (`demo/esuena-demo.mp4`, 1920x1080, 30 fps, H.264, ~40 s): rendered from the
+live demo. The page runs on Playwright's fake clock and time advances exactly 1/30 s per captured
+frame, so motion is smooth however slow the capture is. Needs `ffmpeg`.
+
+```bash
+cd demo && npm ci && npm run demo   # builds demo/site, then renders demo/esuena-demo.mp4
+```
+
+**Browser e2e tests** (`e2e/`), against the stack started with `docker compose up --build`: the
+dashboard loads, origin/destination and max price filters, clearing filters, price ordering,
+infinite scroll and the provider status panel. The base URL defaults to `http://localhost:8080`;
+change it with `ESUENA_BASE_URL`.
+
+```bash
+cd e2e
+npm ci
+npx playwright install chromium     # or reuse a local Chrome: PLAYWRIGHT_CHROMIUM_EXECUTABLE=/usr/bin/google-chrome
+npm test                            # HTML report: npm run report
+```
+
+**Other tools in `demo/`**, both against the running stack: `npm run screenshots -- after`
+captures the 1440x900 screenshots in `docs/redesign/`, and `npm run record` is the earlier
+studio recorder (`record-demo.mjs`, frames piped to ffmpeg, output in `DEMO_OUTPUT_DIR`).
 
 ## Operations
 
@@ -181,6 +239,8 @@ uses ~0.75 GB at rest.
 ├── ingestion-service/          # Parallel, resilient ingestion, dedup, markup, upsert, Flyway
 ├── search-service/             # Keyset API, versioned Redis cache, SSE
 ├── frontend/                   # React + TS + Vite dashboard and nginx.conf
+├── e2e/                        # Playwright browser tests of the dashboard
+├── demo/                       # Live web demo (live/ sources, site/ build), fallback video, tooling
 ├── scripts/
 │   ├── start.sh                # One-command start for reviewers
 │   ├── smoke-test.sh           # End-to-end check with the compose running
@@ -188,6 +248,8 @@ uses ~0.75 GB at rest.
 │   └── explain-keyset-vs-offset.sql
 ├── docs/
 │   ├── ai-prompts/             # Prompts of each phase (code generated with Claude CLI)
+│   ├── redesign/               # Before/after screenshots of the dashboard redesign
+│   ├── CLOUD_AUDIT_REPORT.md   # Security audit, test results and release notes of this branch
 │   └── architecture.md         # Mermaid diagrams
 ├── CLAUDE.md                   # Context + style rules (read by Claude CLI)
 └── SOLUTION.md                 # Delivery: decisions, data and pagination, trade-offs

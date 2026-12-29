@@ -91,7 +91,7 @@ public final class ResilientFlightProviderClient implements FlightProviderClient
         }
         if (rootFailure instanceof InterruptedException) {
             Thread.currentThread().interrupt();
-            return new ProviderFetchException(provider, ProviderFetchStatus.FAILED, "Llamada interrumpida", rootFailure);
+            return new ProviderFetchException(provider, ProviderFetchStatus.FAILED, "Call interrupted", rootFailure);
         }
         return new ProviderFetchException(provider, ProviderFetchStatus.FAILED,
                 "Unexpected error: " + rootFailure.getMessage(), rootFailure);

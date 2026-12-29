@@ -15,7 +15,7 @@
 
     <name>E-sueña :: Ingestion Service</name>
     <description>
-        Llama a los 3 GDS en paralelo, valida, deduplica, aplica el markup y guarda en Postgres.
+        Calls the 3 GDS in parallel, validates, deduplicates, applies the markup and stores in Postgres.
         Publishes a report to Postgres (ingestion_run) when each ingestion ends.
     </description>
 

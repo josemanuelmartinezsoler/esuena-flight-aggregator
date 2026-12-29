@@ -3,6 +3,13 @@ name: esuena
 x-java-service-memory: &java-service-memory
   JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
 
+# The application containers run as non-root users and need no Linux capabilities at all.
+x-app-container-hardening: &app-container-hardening
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
 services:
 
   postgres:
@@ -10,7 +17,7 @@ services:
     environment:
       POSTGRES_DB: esuena
       POSTGRES_USER: esuena
-      POSTGRES_PASSWORD: esuena_dev_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-esuena_dev_password}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -19,6 +26,8 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 320m
     shm_size: 128m
 
@@ -30,9 +39,12 @@ services:
       timeout: 3s
       retries: 10
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 64m
 
   mock-providers:
+    <<: *app-container-hardening
     build:
       context: .
       dockerfile: mock-providers/Dockerfile
@@ -58,12 +70,14 @@ services:
     mem_limit: 384m
 
   ingestion-service:
+    <<: *app-container-hardening
     build:
       context: .
       dockerfile: ingestion-service/Dockerfile
     environment:
       <<: *java-service-memory
       DB_URL: jdbc:postgresql://postgres:5432/esuena
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-esuena_dev_password}
       PROVIDER_ALPHA_URL: http://mock-providers:8090/alpha/flights
       PROVIDER_BETA_URL: http://mock-providers:8090/beta/flights
       PROVIDER_GAMMA_URL: http://mock-providers:8090/gamma/flights
@@ -86,12 +100,14 @@ services:
     mem_limit: 512m
 
   search-service:
+    <<: *app-container-hardening
     build:
       context: .
       dockerfile: search-service/Dockerfile
     environment:
       <<: *java-service-memory
       DB_URL: jdbc:postgresql://postgres:5432/esuena
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-esuena_dev_password}
       REDIS_HOST: redis
       SEARCH_CACHE_TTL: ${SEARCH_CACHE_TTL:-60s}
     depends_on:
@@ -111,10 +127,13 @@ services:
     mem_limit: 384m
 
   frontend:
+    <<: *app-container-hardening
     build:
       context: frontend
+    # Only the dashboard is published, and only on this machine by default: set ESUENA_HTTP_BIND=0.0.0.0
+    # to share it on the local network (the ingestion trigger has no authentication).
     ports:
-      - "${ESUENA_HTTP_PORT:-8080}:80"
+      - "${ESUENA_HTTP_BIND:-127.0.0.1}:${ESUENA_HTTP_PORT:-8080}:80"
     depends_on:
       search-service:
         condition: service_healthy

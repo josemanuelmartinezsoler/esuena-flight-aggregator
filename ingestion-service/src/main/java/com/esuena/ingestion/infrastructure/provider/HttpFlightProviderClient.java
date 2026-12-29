@@ -50,13 +50,13 @@ public final class HttpFlightProviderClient implements FlightProviderClient {
             return readCatalog(response);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new ProviderFetchException(provider, ProviderFetchStatus.TIMEOUT, "Llamada interrumpida", interrupted);
+            throw new ProviderFetchException(provider, ProviderFetchStatus.TIMEOUT, "Call interrupted", interrupted);
         } catch (IOException networkProblem) {
             throw new ProviderFetchException(provider, ProviderFetchStatus.FAILED,
                     "Network error: " + describe(networkProblem), networkProblem);
         } catch (MalformedProviderResponseException unreadableResponse) {
             throw new ProviderFetchException(provider, ProviderFetchStatus.FAILED,
-                    "Respuesta ilegible: " + unreadableResponse.getMessage(), unreadableResponse);
+                    "Unreadable response: " + unreadableResponse.getMessage(), unreadableResponse);
         }
     }
 

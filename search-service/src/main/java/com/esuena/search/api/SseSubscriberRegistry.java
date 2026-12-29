@@ -62,7 +62,7 @@ public final class SseSubscriberRegistry implements IngestionCompletedListener {
             subscriber.send(event);
         } catch (IOException | IllegalStateException connectionGone) {
             subscribers.remove(subscriber);
-            log.debug("Suscriptor SSE desconectado: {}", connectionGone.getMessage());
+            log.debug("SSE subscriber disconnected: {}", connectionGone.getMessage());
         }
     }
 

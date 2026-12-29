@@ -10,6 +10,7 @@ import com.esuena.ingestion.infrastructure.provider.MalformedProviderResponseExc
 import com.esuena.ingestion.infrastructure.provider.MalformedRecordTally;
 import com.esuena.ingestion.infrastructure.provider.ProviderResponseParser;
 
+import javax.xml.XMLConstants;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
@@ -24,10 +25,14 @@ public final class BetaXmlResponseParser implements ProviderResponseParser {
 
     private final XMLInputFactory xmlInputFactory = createSecureXmlInputFactory();
 
+    // XXE: a provider response must never make us read local files or call other hosts. DTDs and external
+    // entities are off, and the empty access lists also block any external DTD or schema the JDK might fetch.
     private static XMLInputFactory createSecureXmlInputFactory() {
         XMLInputFactory factory = XMLInputFactory.newInstance();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        factory.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        factory.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
         return factory;
     }
 
@@ -44,7 +49,7 @@ public final class BetaXmlResponseParser implements ProviderResponseParser {
                 xmlReader.close();
             }
         } catch (XMLStreamException brokenXml) {
-            throw new MalformedProviderResponseException("XML mal formado: " + brokenXml.getMessage(), brokenXml);
+            throw new MalformedProviderResponseException("Malformed XML: " + brokenXml.getMessage(), brokenXml);
         }
     }
 

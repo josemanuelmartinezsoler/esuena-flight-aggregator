@@ -1,0 +1,24 @@
+{
+  "name": "esuena-guided-demo",
+  "private": true,
+  "description": "Live guided web demo of the E-sueña dashboard (sample data, embeddable), its fallback video and the screenshot tooling",
+  "type": "module",
+  "scripts": {
+    "demo": "npm run demo:build && node render-video.mjs",
+    "demo:build": "tsc -p live/tsconfig.json && vite build --config live/vite.config.mjs",
+    "demo:dev": "vite --config live/vite.config.mjs",
+    "demo:check": "node check-live-demo.mjs",
+    "screenshots": "node capture-screenshots.mjs",
+    "record": "node record-demo.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "playwright": "1.59.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.0"
+  }
+}

@@ -97,4 +97,29 @@ class SearchCriteriaTest {
                 .isInstanceOf(InvalidSearchCriteriaException.class)
                 .hasMessageContaining("maxPrice");
     }
+
+    @Test
+    void rejectsAMaxPriceWhoseExponentWouldExpandIntoAGiganticNumber() {
+        // when / then
+        assertThatThrownBy(() -> new SearchCriteria(null, null, new BigDecimal("1e999999999"), null, 20))
+                .isInstanceOf(InvalidSearchCriteriaException.class)
+                .hasMessageContaining("maxPrice");
+    }
+
+    @Test
+    void rejectsAMaxPriceWithAbsurdlyManyDecimals() {
+        // when / then
+        assertThatThrownBy(() -> new SearchCriteria(null, null, new BigDecimal("1e-999999999"), null, 20))
+                .isInstanceOf(InvalidSearchCriteriaException.class)
+                .hasMessageContaining("maxPrice");
+    }
+
+    @Test
+    void acceptsARealisticMaxPriceWrittenWithAnExponent() {
+        // given
+        SearchCriteria criteria = new SearchCriteria(null, null, new BigDecimal("1.5e3"), null, 20);
+
+        // then
+        assertThat(criteria.maxPrice()).isEqualByComparingTo("1500");
+    }
 }
