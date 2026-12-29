@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <meta name="description" content="Guided live demo of E-sueña, a flight aggregation dashboard, running on sample data." />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>E-sueña · Live demo</title>
+  </head>
+  <body>
+    <main class="stage">
+      <div class="stage__screen-area">
+        <div class="screen">
+          <iframe class="screen__app" src="./app.html" title="E-sueña dashboard with sample data" width="1440" height="900"></iframe>
+          <div class="screen__shield" title="Click to pause or resume the tour"></div>
+          <span class="screen__click" aria-hidden="true"></span>
+          <span class="screen__cursor" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26">
+              <path d="M4 2.5 L4 19.5 L8.6 15.4 L11.6 22 L14.6 20.7 L11.7 14.2 L18 14.2 Z" />
+            </svg>
+          </span>
+        </div>
+      </div>
+
+      <section class="caption-bar" aria-label="Guided tour">
+        <div class="caption-bar__progress" aria-hidden="true"></div>
+        <div class="caption-bar__body">
+          <p class="caption-bar__text" aria-live="polite"></p>
+          <div class="caption-bar__controls">
+            <button class="control" type="button" data-control="pause" aria-pressed="false" aria-label="Pause the tour">
+              <svg class="control__icon control__icon--pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" /></svg>
+              <svg class="control__icon control__icon--play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3l8 5-8 5z" /></svg>
+              <span class="control__label">Pause</span>
+            </button>
+            <button class="control" type="button" data-control="skip" aria-label="Skip to the next step">
+              <svg class="control__icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3l6 5-6 5M12 3v10" /></svg>
+              <span class="control__label">Skip</span>
+            </button>
+            <button class="control control--primary" type="button" data-control="take-control">Take control</button>
+            <button class="control control--primary" type="button" data-control="replay">Replay tour</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="./src/tour/main.ts"></script>
+  </body>
+</html>
