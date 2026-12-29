@@ -15,6 +15,11 @@ Thumbs.db
 !.env.example
 
 secrets/
+*.pem
+*.key
+*.p12
+*.jks
+id_rsa*
 
 .claude/settings.local.json
 

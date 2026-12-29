@@ -13,6 +13,13 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 COPY --from=build /app/dist /usr/share/nginx/html
 
+# Run the master process as the unprivileged nginx user too: it only needs its cache and pid file.
+# Port 80 still works because Docker lets containers bind low ports without root.
+RUN chown -R nginx:nginx /var/cache/nginx \
+    && touch /run/nginx.pid && chown nginx:nginx /run/nginx.pid \
+    && sed -i '/^user /d' /etc/nginx/nginx.conf
+USER nginx
+
 EXPOSE 80
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \

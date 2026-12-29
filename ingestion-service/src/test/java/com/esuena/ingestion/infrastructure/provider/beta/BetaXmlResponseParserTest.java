@@ -7,9 +7,14 @@ import com.esuena.ingestion.infrastructure.provider.ParsedItineraryAssertions;
 import com.esuena.ingestion.infrastructure.provider.ProviderSampleResponses;
 import org.junit.jupiter.api.Test;
 
+import org.junit.jupiter.api.io.TempDir;
+
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +63,22 @@ class BetaXmlResponseParserTest {
         // when / then
         assertThatThrownBy(() -> parser.parse(asStream(truncatedXml)))
                 .isInstanceOf(MalformedProviderResponseException.class);
+    }
+
+    @Test
+    void neverReadsALocalFileThroughAnExternalEntity(@TempDir Path temporaryFolder) throws IOException {
+        // given: a response that tries to pull a local file into the currency (XXE)
+        Path secretFile = temporaryFolder.resolve("secret.txt");
+        Files.writeString(secretFile, "TOP-SECRET");
+        String xxeDoctype = "<!DOCTYPE SearchResponse [<!ENTITY secret SYSTEM \"" + secretFile.toUri() + "\">]>";
+        String hostileXml = ProviderSampleResponses.BETA_XML
+                .replaceFirst("<SearchResponse", xxeDoctype + "<SearchResponse")
+                .replace("<Currency>EUR</Currency>", "<Currency>&secret;</Currency>");
+
+        // when / then: the response is rejected and the file content never reaches an itinerary
+        assertThatThrownBy(() -> parser.parse(asStream(hostileXml)))
+                .isInstanceOf(MalformedProviderResponseException.class)
+                .hasMessageNotContaining("TOP-SECRET");
     }
 
     private static String extractItineraryElement(String xml) {

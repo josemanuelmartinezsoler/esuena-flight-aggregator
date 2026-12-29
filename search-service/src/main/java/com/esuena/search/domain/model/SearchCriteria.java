@@ -73,6 +73,9 @@ public record SearchCriteria(String origin, String destination, BigDecimal maxPr
         if (maxPrice != null && maxPrice.signum() < 0) {
             throw new InvalidSearchCriteriaException("'maxPrice' cannot be negative");
         }
+        if (maxPrice != null && !PriceMagnitude.isReasonable(maxPrice)) {
+            throw new InvalidSearchCriteriaException("'maxPrice' has too many digits");
+        }
     }
 
     private static void requireValidLimit(int limit) {

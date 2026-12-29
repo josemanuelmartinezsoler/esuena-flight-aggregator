@@ -122,6 +122,16 @@ class SearchServiceWithoutRedisIntegrationTest {
     }
 
     @Test
+    void answersBadRequestInsteadOfRunningOutOfMemoryForAMaxPriceWithAHugeExponent() {
+        // when
+        ResponseEntity<Map> response = http.getForEntity("/api/itineraries?maxPrice=1e999999999", Map.class);
+
+        // then
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((String) response.getBody().get("detail")).contains("maxPrice");
+    }
+
+    @Test
     void reportsNoKnownIngestionYetInsteadOfAnError() {
         // when
         ResponseEntity<Map> response = http.getForEntity("/api/providers/status", Map.class);

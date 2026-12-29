@@ -32,7 +32,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <resilience4j.version>2.4.0</resilience4j.version>
-        <wiremock.version>3.13.2</wiremock.version>
+        <wiremock.version>3.13.3</wiremock.version>
         <archunit.version>1.4.1</archunit.version>
 
         <testcontainers.version>1.21.4</testcontainers.version>

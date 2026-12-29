@@ -114,6 +114,16 @@ class PageCursorCodecTest {
                 .isInstanceOf(InvalidPageCursorException.class);
     }
 
+    @Test
+    void rejectsACursorWhosePriceWouldExpandIntoAGiganticNumber() {
+        // given
+        String cursorWithHugeExponent = base64("1e999999999|1");
+
+        // when / then
+        assertThatThrownBy(() -> codec.decode(cursorWithHugeExponent))
+                .isInstanceOf(InvalidPageCursorException.class);
+    }
+
     private static String base64(String plainText) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(plainText.getBytes(StandardCharsets.UTF_8));
     }
